@@ -14,6 +14,8 @@ All pages read on 2026-12-08 unless stated. Tags: `[DOCUMENTED]` = provider/auth
   - Thinking config is rendered into the prompt: changing it "always invalidates message blocks"; changing `output_config.effort` "can invalidate message blocks, and on some models tool and system caches too".
   - Usage fields: `input_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`, `cache_creation.ephemeral_5m_input_tokens`, `cache_creation.ephemeral_1h_input_tokens`.
   - Model-switch behavior is **not** stated on the API prompt-caching page. The only Anthropic statement found is in the Claude Code docs: "Each model has its own cache." (product-level, not the raw API contract).
+  - The API page's own account of cache identity works against a model-scoped cache: keys are "a cryptographic hash of the prompts up to the cache control point", and the isolation list names organizations and, on some platforms, workspaces — not models. Recorded as `UNVERIFIED` and not used as a load-bearing fact.
+  - **Output rates** (needed for all-in cost, added 2026-12-08): Claude Sonnet 5.5 output $10 / MTok; Claude Opus 5.5 output $20 / MTok. Opus 5.5 base $4, 5 m write $5, 1 h write $8, hit $0.20 (0.05x, footnote 2 of the pricing page). Sonnet 5.5 base $2, 5 m write $2.50, 1 h write $4, hit $0.10.
 - **URLs:**
   - https://platform.claude.com/docs/en/build-with-claude/prompt-caching
   - https://platform.claude.com/docs/en/about-claude/pricing
