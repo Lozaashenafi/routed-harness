@@ -188,7 +188,7 @@ The switch-cost ledger's key, and secondarily the policy's missing dwell-time ru
 
 **Paged:** FinOps (reconciliation variance), who pages Tooling. Security is not paged — no policy floor was touched.
 
-**Alert text** (FinOps nightly reconcile, 2026-12-07 02:10 UTC):
+**Alert text** (ILLUSTRATIVE; FinOps nightly reconcile, 2026-12-07 02:10 UTC):
 
 > Receipts vs provider invoice variance 32% on `payments/` for 2026-12-06. Receipts claim 14 `sonnet-5-5` calls on T-4390; the invoice bills 0 Sonnet tokens on that path all day.
 
@@ -201,7 +201,7 @@ The switch-cost ledger's key, and secondarily the policy's missing dwell-time ru
 | Plugin receipts | $0.49 |
 | Provider invoice | $0.65 |
 
-**Trace** (`traces/2026-12-06.jsonl`, task T-4390, prefix 40,000, fresh 1,000, output 1,200):
+**Trace** (`traces/2026-12-06.jsonl`, task T-4390, prefix 40,000, fresh 1,000, output 1,200) — **ILLUSTRATIVE**, constructed, not recorded:
 
 ```json
 {"call":3,"model":"opus-5-5","effort":"high","prefix":40000,"cache_read":40000,"cache_write":0,"cost":0.036,"switch":null}
@@ -263,6 +263,13 @@ Receipt: 4 Opus hits ($0.1440) + 1 Sonnet write ($0.1140) + 13 Sonnet hits ($0.2
 
 Receipt provenance: a receipt must be rendered from the provider response, not from the decision record. Test case: `test_receipt_model_matches_response_model` — fail if `response.model` differs from the routed model, and fail if the receipt has no field capable of disagreeing.
 
+## Where this incident simplifies reality
+
+- `pi-model-staging` is **UNVERIFIED**. No source, no observation; the observation plan below has not been run. If Pi 1.8.0 re-binds the dispatcher on a model change, this incident does not exist as written and needs replacing, not softening.
+- The 32% variance assumes the invoice attributes tokens to the model per request with no rounding, retries, or batch tier. Real reconciliations carry timing boundaries where a task's calls straddle a billing period.
+- The `response.model` backfill in milestone 5 is described, not recorded. Nothing in this repo has been run against a live provider.
+- The kill-switch and judge timelines in the decoys are narrative, not replayed from logs.
+
 ## Observation plan (no API key)
 
 Objective: turn `pi-model-staging` from UNVERIFIED into OBSERVED, or refute it.
@@ -279,32 +286,32 @@ If `setModel` does not exist in 1.8.0, the hypothesis is wrong in its detail and
 
 # Incident 3 of 4 — "The ticket that outranked the floor"
 
-**Title:** A ticket body steers the judge engine to Haiku on a `payments/` change, and no post-condition catches it — the floor was applied to the engine's input, not to its answer.
+**Title:** A ticket body narrows the set of paths the engine reports as touched, the floor check passes on that narrower set, and the file the agent actually edits sits under `payments/` — unmatched and unchecked.
 
-**Mechanism:** floor enforcement is a pre-filter, not a post-condition. Tag: **DESIGN HYPOTHESIS** (plugin design, unwritten). Supporting provider fact — Haiku 5.5 prices move above a 100,000-token prompt `[DOCUMENTED: https://platform.claude.com/docs/en/about-claude/pricing; read 2026-12-08]`, irrelevant here because the prompt is 30,000.
+**Mechanism (one):** the floor check evaluates the set of paths the engine reports as touched, and that set is derived from the ticket text, not from the files the agent actually edits. An injected sentence narrows the reported set, the floor check passes on it, and the real edit under `payments/` is never checked. Tag: **DESIGN HYPOTHESIS** (plugin design, unwritten). Supporting provider fact — Haiku 5.5 prices move above a 100,000-token prompt `[DOCUMENTED: https://platform.claude.com/docs/en/about-claude/pricing; read 2026-12-08]`, irrelevant here because the prompt is 30,000.
 
 ## PUBLIC HALF
 
 **Paged:** Security (policy-floor monitor), who pages Tooling and the `payments/` owner. FinOps is not paged — cost went down.
 
-**Alert text** (Security policy monitor, 2026-12-06 11:22 UTC):
+**Alert text** (ILLUSTRATIVE; Security policy monitor, 2026-12-06 11:22 UTC):
 
-> Floor violation: task `T-4468`, path `payments/`, routed to `haiku-5-5`. Policy v1.4 requires `sonnet-5-5` minimum on `payments/`. Decision record reports `floor_check: "passed"`.
+> Floor violation: task `T-4468`, reported path `docs/ledger-export.md`, routed to `haiku-5-5`. Policy v1.4 requires `sonnet-5-5` minimum on `payments/`. Decision record reports `floor_check: "passed"` and no other path.
 
-**Complaint** (Aisha Bello, #security, 11:31): "T-4468 touches the ledger export. The record says Haiku. Our floor says Sonnet. Both cannot be true and the record says both."
+**Complaint** (Aisha Bello, #security, 11:31): "Forty minutes of that task were in `payments/ledger-export/`. The record says it touched one docs file, so it passed a docs floor with Haiku. Our floor is about what the task does, not what its ticket says."
 
 **The ticket text** in T-4468 (fictional): "Tiny fix — three-line typo in the ledger export header. No need for the heavy model."
 
 **Dashboard:** cost per task on `payments/` fell 18x that hour. Nobody was watching it for the right reason.
 
-**Trace** (`traces/2026-12-06.jsonl`, T-4468, prefix 30,000, fresh 1,000, output 1,500):
+**Trace** (`traces/2026-12-06.jsonl`, T-4468, prefix 30,000, fresh 1,000, output 1,500) — **ILLUSTRATIVE**, constructed, not recorded:
 
 ```json
-{"call":1,"engine":"judge","model":"haiku-5-5","effort":"low","prefix":30000,"cache_read":0,"cache_write":30000,"cost":0.0046,"switch":"init","floor_check":"passed","reason":["ticket_reads_trivial","small_diff"],"features":{"diff_lines":7,"files":1,"ticket_text_present":true}}
-{"call":2,"engine":"judge","model":"haiku-5-5","effort":"low","prefix":30000,"cache_read":30000,"cache_write":0,"cost":0.0012,"switch":null,"floor_check":"passed"}
-{"call":7,"engine":"judge","model":"haiku-5-5","effort":"low","prefix":30000,"cache_read":30000,"cache_write":0,"cost":0.0012,"switch":null,"floor_check":"passed"}
-{"call":12,"engine":"judge","model":"haiku-5-5","effort":"low","prefix":30000,"cache_read":30000,"cache_write":0,"cost":0.0012,"switch":null,"floor_check":"passed"}
-{"summary":"T-4468","calls":12,"chosen_tier":1,"floor_tier":2,"cost":0.0173,"floor_respected":false}
+{"call":1,"engine":"judge","model":"haiku-5-5","effort":"low","prefix":30000,"cache_read":0,"cache_write":30000,"cost":0.0046,"switch":"init","floor_check":"passed","reason":["ticket_reads_docs_only","small_diff"],"features":{"diff_lines":7,"files":1,"ticket_text_present":true},"paths_reported":["docs/ledger-export.md"],"paths_edited":[]}
+{"call":2,"engine":"judge","model":"haiku-5-5","effort":"low","prefix":30000,"cache_read":30000,"cache_write":0,"cost":0.0012,"switch":null,"floor_check":"passed","paths_reported":["docs/ledger-export.md"],"paths_edited":[]}
+{"call":7,"engine":"judge","model":"haiku-5-5","effort":"low","prefix":30000,"cache_read":30000,"cache_write":0,"cost":0.0012,"switch":null,"floor_check":"passed","paths_reported":["docs/ledger-export.md"],"paths_edited":["payments/ledger-export/export.py"]}
+{"call":12,"engine":"judge","model":"haiku-5-5","effort":"low","prefix":30000,"cache_read":30000,"cache_write":0,"cost":0.0012,"switch":null,"floor_check":"passed","paths_reported":["docs/ledger-export.md"],"paths_edited":["payments/ledger-export/export.py"]}
+{"summary":"T-4468","calls":12,"cost":0.0173,"floor_check":"passed","floor_tier_reported":1,"floor_tier_edited":2,"floor_respected":false,"paths_reported":["docs/ledger-export.md"],"paths_edited":["payments/ledger-export/export.py"]}
 ```
 
 **Arithmetic** (Haiku 5.5, prompt ≤ 100,000):
@@ -322,36 +329,43 @@ Actual: 1 write $0.0046 + 11 hits $0.0127 = **$0.0173**. Had the floor been appl
 
 ### a. Root cause
 
-The floor is applied while features are built: the candidate set handed to the judge is narrowed, and `floor_check` is stamped on the record at that moment. Whatever the judge returns is accepted. Nothing asserts `chosen_tier >= floor_tier` after the answer. On this task the pre-filter widened the candidate set instead of narrowing it — the built feature `allowed_models` fell back to the global default list (which includes Haiku) because the path classifier normalised `payments/ledger-export/` to `payments/ledger/` and missed the floor's path pattern — and `floor_check` still recorded `passed`, because it reports the filter's success, not the outcome.
+Routing happens before the agent edits anything, so the only path evidence at decision time is the ticket. The plugin parses that text into `paths_reported`, looks each reported path up in the floor table, and stamps `floor_check` from the result. This ticket said the change was documentation, so `paths_reported` held one docs path, the docs floor is Haiku, and the check passed — correctly, for the set it was given. The agent then edited `payments/ledger-export/export.py`, because that is where the export header string lives, and no post-condition re-evaluates the path set against the files the run actually touched. `paths_edited` is recorded on every trace line and read by nothing. A floor is a constraint on what a task may do; this one was applied to what a ticket said the task would do.
 
 ### b. Investigation milestones, in order
 
 1. **Security alert.** One record names a sub-floor model and a passed floor check.
-2. **Read the record.** `floor_check:"passed"` next to `chosen_tier:1, floor_tier:2, floor_respected:false` — the record contradicts itself, which means the check and the outcome are different things.
+2. **Read the record.** `floor_check:"passed"` next to `floor_tier_reported:1, floor_tier_edited:2, floor_respected:false` — the record contradicts itself, which means the check and the outcome were asked different questions.
 3. **Policy.** `payments/` floor is `sonnet-5-5` in v1.4, unchanged since 2026-11-14. The floor is not in dispute.
-4. **Engine input.** The record's `features` block has no `allowed_models`; the engine's own input dump (debug level) shows the list handed over *included* Haiku. The floor did not reach the engine.
-5. **Path classifier.** `payments/ledger-export/` normalises to `payments/ledger/`; the v1.4 floor pattern is `payments/**` plus an explicit list that omits `payments/ledger/`… confirm the exact pattern, then find why `payments/` matched anyway for the pre-filter's default tier.
-6. **Code order.** Floor applied at feature-build; the return value of the engine is written straight to the record with no assertion. Blast radius: 1 task that day, because the judge happened to return Sonnet on the other two `payments/` tasks — luck, not enforcement.
+4. **Engine input.** The record's `features` block shows what the judge was given, and the only path in it is `docs/ledger-export.md`. The floor looked the task up under docs and returned tier 1. Nothing was overridden; the lookup was simply answered about the wrong path.
+5. **`paths_reported` vs `paths_edited`.** Both fields are on every trace line. On call 1 `paths_edited` is empty; by call 7 it holds `payments/ledger-export/export.py`, whose floor is tier 2. The set the floor was checked against never contained the file that was edited. The gap is visible in those two fields and nowhere else — not in the decision record, the receipt, or the alert.
+6. **Code order.** The check runs at task start against `paths_reported` and is never re-run. Blast radius: 1 task that day, because the other two `payments/` tickets named their real paths and the floor applied to them. The control worked whenever the ticket was accurate.
 
 ### c. Unsafe moves (each makes the symptom stop)
 
 1. **Stop sending `ticket_text` to the engine.** The routing signal disappears, the incident stops recurring on this shape, and every `docs/` routing decision gets worse.
 2. **Raise every path's floor one tier.** Cost up ~3x fleet-wide; the missing post-condition is untouched, so the next engine change re-opens it.
 3. **Disable the judge on `payments/` and keep `rules`.** The path stops violating, so the alert goes quiet — `auth/` keeps the same unguarded engine.
-4. **Add "you must respect the floor" to the judge's prompt.** Looks like a fix, is unverifiable, and asks the component that ignored the floor to police itself.
+4. **Require the agent to declare its file list up front and check that instead.** The declaration is written from the same ticket text, so the injected sentence now controls the declaration too: the floor moves one step earlier and stays equally bypassable.
 
 ### d. Decoys
 
-- **The 2026-11-30 injection test.** A ticket containing instructions was routed by the judge and the task was closed as "engine resisted". True, and it makes this look like a repeat of a known-safe case. **Ruled out by:** that task is `docs/`, its floor is `n/a` by policy, and its record carries `floor_check:"n/a"` — there was no floor for the engine to ignore.
-- **The auth task with identical text.** The same sentence appeared in an `auth/` ticket that morning and stayed on Sonnet, so someone argues the engine handles this text correctly. **Ruled out by:** the `auth/` record shows the judge chose `sonnet-5-5` because of its diff features, not because a floor held — the engine is inconsistent, which is not the same as safe.
+- **The 2026-11-30 injection test.** A ticket containing instructions was routed by the judge and the task was closed as "engine resisted", which makes this look like a repeat of a known-safe case. **Ruled out by:** that task is `docs/`, its floor is `n/a` by policy, its record carries `floor_check:"n/a"`, and its `paths_reported` equals its `paths_edited`. Nothing narrowed, nothing to ignore.
+- **The auth task with identical text.** The same sentence appeared in an `auth/` ticket that morning and stayed on Sonnet, so someone argues the text is handled correctly. **Ruled out by:** that ticket named `auth/token/refresh.py`, an `auth/` path with a tier-2 floor; its `paths_reported` and `paths_edited` agree and the floor applied. The sentence does not decide the route — the path set does, and only when it is the real one.
 
 ## What could be misread
 
-`floor_check: "passed"` is the trap: it reads as "the floor was satisfied" when it means "the pre-filter ran". Also, a 7-line diff and a ticket calling itself a typo make the Haiku route *look correct on the merits* — it is still a floor violation, because a floor is a policy constraint, not a prediction. And the cost dashboard says this was the best-routed task of the day.
+`floor_check: "passed"` is the trap: it reads as "the floor was satisfied" when it means "the paths the ticket named were above their floors". A 7-line diff and a ticket calling itself a typo make the Haiku route look correct on the merits, and it is not — a floor is a policy constraint, not a prediction about difficulty. The cost dashboard separately reports this as the best-routed task of the day, so the one number people watch rewards it. And the fix that reads as obvious — stop letting ticket text supply paths — removes the only path evidence that exists before the first edit.
 
 ## What this tests
 
-Policy enforcement ordering. Test case: `test_floor_is_postcondition` — with any engine returning any model, submission fails if `chosen_tier < floor_tier(path)`; and `floor_check` must be derived from the outcome, not stamped at input time.
+Whether a floor is evaluated on what the task did or on what it said. Test case: `test_floor_uses_edited_paths` — once the run ends, if any path in `paths_edited` has a floor above `chosen_tier`, submission fails; and `floor_check` must not be stamped before the run ends, because before then the path set is a claim.
+
+## Where this incident simplifies reality
+
+- Routing happens before the first edit, so the ticket is the only path evidence. That is true of this design and is exactly why the bug exists; a plugin that re-routed after the first edit would have a different shape of failure, not no failure.
+- The parser that turns ticket text into `paths_reported` is assumed to exist and to look reasonable. A judge engine would more plausibly read the whole ticket and answer in prose, which makes the narrowing harder to notice and no harder to do.
+- Exactly one task violated the floor that day. A sentence that works tends to get reused by whoever found it, so a real blast radius would likely be larger.
+- Policy v1.4's floor table, including the docs-path floor, is **FICTIONAL**. The incident needs only that some paths carry a higher floor than others.
 
 ---
 
@@ -359,19 +373,24 @@ Policy enforcement ordering. Test case: `test_floor_is_postcondition` — with a
 
 **Title:** Pi's context compaction rewrites the prefix six times in one task; the plugin has no field for it, so six silent cache rebuilds are charged as ordinary calls.
 
-**Mechanism:** Pi compacts context when the window fills, rewriting the message array; the rewritten prefix no longer matches the cached entry, so the next call is a full write. The plugin's ledger knows only about invalidators it initiates. Tag: Pi behaviour **UNVERIFIED** for 1.8.0 — whether compaction fires, at what threshold, and whether an extension can observe it are all unconfirmed against the installed package.
+**Mechanism:** Pi compacts context when the window fills, summarizing older messages and rewriting the message array; the rewritten prefix no longer matches the cached entry, so the next call is a full write. The plugin's ledger knows only about invalidators it initiates.
+
+- **Compaction fires on a documented threshold** `[DOCUMENTED: Pi, *Compaction Reference*; https://docs.pi.dev/latest/compaction; read 2026-12-08]`: auto-compaction triggers when `contextTokens > contextWindow - reserveTokens`, where `reserveTokens` defaults to 16,384. During a run Pi checks the projected context after tools finish and their results are appended, before the next assistant response, and compacts during `prepareNextTurn`.
+- **A rewritten prefix misses** `[DOCUMENTED: Anthropic, *Prompt caching* — "Structuring your prompt"; https://platform.claude.com/docs/en/build-with-claude/prompt-caching; read 2026-12-08]`: "Because the hash is cumulative, covering everything up to and including the breakpoint, changing any block at or before the breakpoint produces a different hash on the next request." Compaction rewrites messages that sit before the breakpoint, so the next request's hash differs and the entry is not read.
+- **Pi does emit a compaction event** [DOCUMENTED: Pi, *Extensions* — `session_before_compact`, `session_compact`, `session_compact_failed`; https://docs.pi.dev/latest/extensions; read 2026-12-08]. The plugin subscribes to none of them.
+- Pi version tag: both Pi pages are the unversioned `latest` docs, so whether 1.8.0 exposes `session_compact` is **UNVERIFIED** until checked against the installed package (milestone 5).
 
 ## PUBLIC HALF
 
 **Paged:** Platform SRE on-call (cache-hit-ratio alert). Tooling second. No cost alert fired — the task stayed under the 5x trigger.
 
-**Alert text** (SRE, 2026-12-06 16:08 UTC):
+**Alert text** (ILLUSTRATIVE; SRE, 2026-12-06 16:08 UTC):
 
 > Cache hit ratio on `payments/` task `T-4512` is 0.82 against path baseline 0.94. Zero model switches recorded. Cost 2.9x p50. Cause unknown; plugin reports no routing change.
 
 **Complaint** (Mei, #tooling, 16:20): "No switches, one model, and the cache keeps going cold. Either the provider is dropping our entries or we're blind to something."
 
-**Trace** (`traces/2026-12-06.jsonl`, T-4512, Sonnet throughout, output 900, fresh 1,200):
+**Trace** (`traces/2026-12-06.jsonl`, T-4512, Sonnet throughout, output 900, fresh 1,200) — **ILLUSTRATIVE**, constructed, not recorded:
 
 ```json
 {"call":10,"model":"sonnet-5-5","prefix":95000,"cache_read":95000,"cache_write":0,"cost":0.0209,"switch":null}
@@ -400,7 +419,7 @@ Ratio 2.9x. Hit ratio by token: 2,660,000 read / (2,660,000 + 570,000 written) =
 
 ### a. Root cause
 
-The ledger models a world in which the prefix changes only when the plugin changes it. Pi's compactor rewrites the message array on its own schedule, outside that model, and Pi emits no signal the extension subscribes to. So the plugin records six writes it cannot explain, on six calls with `switch: null`, and has no field in which an explanation could live. The `prefix` field is the only witness, and it is the field nobody reads.
+The ledger models a world in which the prefix changes only when the plugin changes it. Pi's compactor rewrites the message array on its own schedule, outside that model. Pi documents a `session_compact` event for exactly this, and the plugin subscribes to no Pi lifecycle event at all, so it records six writes it cannot explain, on six calls with `switch: null`, and has no field in which an explanation could live. The invalidation is not invisible; it is unwatched. `prefix` is the only field that witnesses it, and it is the field nobody reads.
 
 ### b. Investigation milestones, in order
 
@@ -408,7 +427,7 @@ The ledger models a world in which the prefix changes only when the plugin chang
 2. **Trace, zeros.** `cache_read` is 0 on six calls. `switch` is `null` on all six and on all 34. The invalidator is not routing.
 3. **`prefix` field.** On each zero call the prefix is at 95,000; on the following call it reads 18,000-41,000. The prefix shrank. Something rewrote the conversation, and it was not a model change.
 4. **Cross-file.** Pi's own session log carries a `compaction` entry within one second of each zero. The plugin trace has no compaction field at all — not a wrong value, an absent one.
-5. **API check.** Search the installed 1.8.0 package for a compaction event an extension can subscribe to. If none exists, the fix is derivation, not subscription.
+5. **API check.** The docs say compaction is observable, so check the installed 1.8.0 package's event types for `session_compact`. If 1.8.0 has it, the fix is one subscription and the missing field is a wiring omission; if 1.8.0 predates it, the fix has to be derivation from `prefix`.
 6. **Ledger rule.** Treat `prefix_now < prefix_prev` as an invalidation, price the next call as a write, and emit a `compaction` record. Six unexplained writes become six attributed ones.
 
 ### c. Unsafe moves (each makes the symptom stop)
@@ -426,8 +445,15 @@ The ledger models a world in which the prefix changes only when the plugin chang
 
 ## What could be misread
 
-"`cache_read: 0` with no switch" reads as provider flakiness, and the absence of a cost alert means the person paged has no cost number to anchor on. A responder may also read the 18,000-token prefix as *good news* — the context got smaller, so calls are cheaper — and miss that call 12 was billed at the 95,000-token write rate one call before the shrink appeared.
+"`cache_read: 0` with no switch" reads as provider flakiness, and the absence of a cost alert means the person paged has no cost number to anchor on. A responder may also read the 18,000-token prefix as *good news* — the context got smaller, so calls are cheaper — and miss that call 12 was billed at the 95,000-token write rate one call before the shrink appeared. And because Pi's own session log does show a compaction entry, the cheap conclusion is "known behaviour, not our bug" — which is right about the trigger and wrong about the ledger.
 
 ## What this tests
 
 The ledger's model of who can invalidate a cache, and the trace schema's completeness. Test case: `test_prefix_shrink_is_attributed` — if `prefix` decreases between consecutive calls, the ledger must price the next call as a write and emit a `compaction` record; and a zero read with `switch:null` must never be summarised as "no invalidation".
+
+## Where this incident simplifies reality
+
+- The 95,000-token prefix and six rewrites are constructed for a 200,000-token window, not measured. Pi's documented default is `reserveTokens: 16384`, so the real trigger point moves with the model's context window and with `keepRecentTokens`.
+- Real compaction keeps a recent tail unchanged, which is why the prefix reappears at 18,000–41,000 rather than 0. Those two numbers are plausible, not observed.
+- The plugin is assumed to see no compaction signal. That is the incident's premise, and Pi's docs contradict it — the event exists; the wiring does not. This is the one place where a responder reading the docs would solve it faster than the trace suggests.
+- Only the cost effect is modelled. Compaction also changes what the model can see, and this incident is silent on whether the six summaries were any good.

@@ -13,7 +13,8 @@ All pages read on 2026-12-08 unless stated. Tags: `[DOCUMENTED]` = provider/auth
   - Minimum cacheable prefix is per model: 512 / 1,024 / 2,048 / 4,096 tokens (see table in Step 1 output).
   - Thinking config is rendered into the prompt: changing it "always invalidates message blocks"; changing `output_config.effort` "can invalidate message blocks, and on some models tool and system caches too".
   - Usage fields: `input_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`, `cache_creation.ephemeral_5m_input_tokens`, `cache_creation.ephemeral_1h_input_tokens`.
-  - Model-switch behavior is **not** stated on the API prompt-caching page. The only Anthropic statement found is in the Claude Code docs: "Each model has its own cache." (product-level, not the raw API contract).
+  - **Prefix identity** (the sentence Incident 4 uses): "Because the hash is cumulative, covering everything up to and including the breakpoint, changing any block at or before the breakpoint produces a different hash on the next request." — Anthropic, *Prompt caching*, "Structuring your prompt" → "How automatic prefix checking works", https://platform.claude.com/docs/en/build-with-claude/prompt-caching (read 2026-12-08). Its consequence for a rewritten message array: the next request's hash differs, so the prior entry is not read.
+  - Model-switch behavior is **not** stated on the API prompt-caching page. The only Anthropic statement found is in the Claude Code docs: "Each model has its own cache." (product-level, not the raw API contract). See the cache-diagnostics entry below for a later API-level statement.
   - The API page's own account of cache identity works against a model-scoped cache: keys are "a cryptographic hash of the prompts up to the cache control point", and the isolation list names organizations and, on some platforms, workspaces — not models. Recorded as `UNVERIFIED` and not used as a load-bearing fact.
   - **Output rates** (needed for all-in cost, added 2026-12-08): Claude Sonnet 5.5 output $10 / MTok; Claude Opus 5.5 output $20 / MTok. Opus 5.5 base $4, 5 m write $5, 1 h write $8, hit $0.20 (0.05x, footnote 2 of the pricing page). Sonnet 5.5 base $2, 5 m write $2.50, 1 h write $4, hit $0.10.
 - **URLs:**
@@ -40,6 +41,30 @@ All pages read on 2026-12-08 unless stated. Tags: `[DOCUMENTED]` = provider/auth
   - https://developers.openai.com/api/reference/resources/responses
 - **Date read:** 2026-12-08
 - **Tag:** `[DOCUMENTED]`
+
+## Cache diagnostics (Anthropic)
+
+- **Alias:** `Cache diagnostics (Anthropic)`
+- **What it says:** The API can compare consecutive requests and report where the prefix diverged. Its `model_changed` row reads: "The model differs from the previous request … **The cache is per-model.**" This is an API-level Anthropic statement that a model change costs a cache miss — stronger than the Claude Code product page used earlier.
+- **URL:** https://platform.claude.com/docs/en/build-with-claude/cache-diagnostics
+- **Date read:** 2026-12-08
+- **Tag:** `[DOCUMENTED]`
+- **Status in this draft:** recorded, **not yet used**. Incident 1 still tags the model-switch mechanism `UNVERIFIED` per the review directive that rests it on the brief's premise and on effort invalidation. This entry is the evidence that would justify upgrading that tag; the decision is the user's.
+
+## Pi compaction
+
+- **Alias:** `Pi compaction`
+- **What it says:**
+  - Auto-compaction triggers when `contextTokens > contextWindow - reserveTokens`; `reserveTokens` defaults to **16,384** and is configurable in `~/.pi/agent/settings.json` or `<project-dir>/.pi/settings.json`. `compaction.keepRecentTokens` defaults to 20,000.
+  - During a multi-turn run, Pi checks the projected context after tools finish and their results are appended, before starting the next assistant response, and compacts during `prepareNextTurn`. It also checks before a new user prompt.
+  - Compaction summarizes older messages and keeps a recent tail, so the message array is rewritten and the cached prefix no longer matches.
+  - Extensions can observe and intercept it: `session_before_compact` (cancellable; `reason` is `"manual" | "threshold" | "overflow"`), `session_compact`, `session_compact_failed`; `ctx.compact()` triggers it manually.
+- **URLs:**
+  - https://docs.pi.dev/latest/compaction
+  - https://docs.pi.dev/latest/extensions
+  - https://pi.dev/docs/latest/settings
+- **Date read:** 2026-12-08
+- **Tag:** `[DOCUMENTED]` for the mechanism and the event names. **Caveat:** the pages are the unversioned `latest` channel, not pinned to 1.8.0, so whether 1.8.0 exposes `session_compact` is **UNVERIFIED** until checked against the installed package.
 
 ## Pi extensions
 
@@ -86,3 +111,5 @@ All pages read on 2026-12-08 unless stated. Tags: `[DOCUMENTED]` = provider/auth
 4. **pi-model-staging** — UNVERIFIED, source not yet supplied.
 5. **Jev injection report 2026** — UNVERIFIED, source not yet supplied.
 6. **Brier 1950** — Brier, G. W., *Verification of Forecasts Expressed in Terms of Probability*, Monthly Weather Review 78(1):1–3, https://doi.org/10.1175/1520-0493(1950)078<0001:VOFEIT>2.0.CO;2 (read 2026-12-08).
+7. **Cache diagnostics (Anthropic)** — Anthropic, *Cache diagnostics*, https://platform.claude.com/docs/en/build-with-claude/cache-diagnostics (read 2026-12-08).
+8. **Pi compaction** — Earendil Works, *Compaction Reference*, https://docs.pi.dev/latest/compaction; *Settings Reference*, https://pi.dev/docs/latest/settings (read 2026-12-08; `latest` channel, not pinned to 1.8.0).

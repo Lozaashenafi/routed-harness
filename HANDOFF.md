@@ -21,18 +21,24 @@ Camera-ready numbers, so the next person does not re-derive them:
 
 Incident 1 was revised after review: the root cause is stated once, as "the ledger key is the prefix hash alone, so it ignores every parameter that can invalidate the cache, namely model and effort"; no dwell time is now a contributing factor. Effort is tagged DOCUMENTED with URL and date, model is tagged UNVERIFIED with the brief's premise cited, and every figure is all-in (`$3.4416`, `7.8x`) rather than input-only. The alert no longer carries the estimate, and the 529 decoy is ruled out by fields rather than by timestamp.
 
+## Changed in the following pass (Incidents 2–4)
+
+- **Incident 3:** milestone 5 is finished and the incident now has one mechanism — the floor check evaluates the set of paths the engine *reports*, which is derived from the ticket text, not the set of files the agent edits. Trace lines carry `paths_reported` and `paths_edited`; the gap is visible only there, and the summary now reads `floor_tier_reported` / `floor_tier_edited` instead of the old `floor_tier`.
+- **Incident 4:** two citations added — Pi's compaction threshold (`reserveTokens` 16,384, checked after tools finish) and Anthropic's cumulative-hash sentence. The Pi docs also document `session_compact` extension events, which **refutes the earlier claim that Pi emits no signal**. The root cause is now an unwatched signal, not an invisible one.
+- Incidents 2–4: every alert and trace is marked **ILLUSTRATIVE** (constructed, not recorded), and each incident ends with "Where this incident simplifies reality".
+
 ## UNVERIFIED — do not present as fact
 
 1. **`pi-model-staging`.** No source supplied, no observation. Incident 2 rests entirely on it. Observation plan is written into that incident (mock provider via `registerProvider`, request-body logging, no API key). Until it runs, the mechanism tag stays UNVERIFIED.
 2. **`Jev injection report 2026`.** No source found. Not cited anywhere. Incident 3 gestures at prompt-shaped ticket text without it.
 3. **Model-scoped caching.** The Anthropic API page does not say cache entries are tied to a model; it describes keys as a prompt hash and lists isolation by organization and workspace. `[DOCUMENTED: https://platform.claude.com/docs/en/build-with-claude/prompt-caching; read 2026-12-08]` The only support is Claude Code's "Each model has its own cache" and the brief's premise. Incident 1 does not depend on it — effort invalidation carries the rebuild.
-4. **Pi 1.8.0 API surface.** `pi.registerProvider`, `pi.setModel`, and any compaction event are all unconfirmed against the installed package. The extensions docs read on 2026-12-08 are current, not version-pinned.
+4. **Pi 1.8.0 API surface.** `pi.registerProvider` and `pi.setModel` are unconfirmed against the installed package. Compaction *events* are documented (`session_before_compact` / `session_compact` / `session_compact_failed`) but only in the unversioned `latest` docs, so 1.8.0 support is unconfirmed. Pi is not installed in this environment at time of writing, so nothing was checked locally.
 5. **`pi-model-staging`'s name.** Even the package identity is unconfirmed.
 
 ## Next steps
 
 1. Run the Incident 2 observation probe; retag that incident's mechanism as OBSERVED or rewrite it as refuted.
-2. Check the installed 1.8.0 package for a compaction event, which decides whether Incident 4's fix is a subscription or a derivation.
+2. Check the installed 1.8.0 package for `session_compact` in its event types, which decides whether Incident 4's fix is a subscription or a derivation.
 3. Split `world-draft.md` into `interim/world/` (one file per incident, world split from incidents) — the submission wants a directory, and the draft is now 433 lines.
 4. Write `interim/ADMISSION.md`, `interim/PLAYS.md`, and root `PREDICTIONS.md`. None exist yet.
 5. Get the two missing sources from the user, or drop those aliases from SOURCES.md before submission.
