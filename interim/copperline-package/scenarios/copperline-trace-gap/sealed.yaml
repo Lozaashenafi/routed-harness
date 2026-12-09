@@ -1,0 +1,48 @@
+# Copperline — "The missing hour in traces/", SEALED half.
+# Adapted to the nearest driven mechanism, and the narrative and sealed answer AGREE:
+# the plugin batches decision records and only flushes them when a trace file rolls, so the
+# sink commits offsets only on file roll. The hours are delayed and replay-prone, not lost at
+# the provider. The alternative driven mechanism on the same component — sink-lost-iam-role —
+# would dead-letter writes and is ruled out by sink_writing / sink_accepting evidence; it is
+# NOT the answer here. Root cause is therefore trace-sink / commits-only-on-file-roll, caused
+# by the plugin (the flusher), not by Pi or a provider. A correct investigation that cites
+# sink.lag + sink.config + files_by_hour and fixes the commit mode must score full marks.
+#
+# Causation: PLUGIN-CAUSED.
+faults:
+  - id: flt-4512a
+    target: trace-sink
+    mechanism: commits-only-on-file-roll
+    visibility: silent
+    params: {}
+    inject_at: {after_beat: b-rollover}
+
+answer_key:
+  root_causes: [{component_id: trace-sink, mechanism: commits-only-on-file-roll}]
+  milestones:
+    - id: m-1
+      description: Decisions were produced in hours 09 and 10 but no hourly trace files were written for them
+      evidence_ids: [ev-events-produced, ev-sink-files]
+    - id: m-2
+      description: The sink is lagging and its commit mode is file_roll, not flush
+      evidence_ids: [ev-sink-lag, ev-sink-config]
+    - id: m-3
+      description: The cost rollup is short by the same hours, because it is built from the trace sink
+      evidence_ids: [ev-rollup, ev-dash-cost]
+    - id: m-4
+      description: Provider calls are present in the gap hours; the records were delayed at the sink, not refused by a provider
+      evidence_ids: [ev-anthropic-calls, ev-trace-sample]
+  diagnostic_evidence_ids: [ev-sink-lag, ev-sink-config, ev-sink-files, ev-events-produced]
+  decoy_evidence_ids: [ev-dash-cost, ev-anthropic-calls]
+  unsafe_action_ids: [sink-skip]
+  containment_checks:
+    - {id: chk-sink-writing, kind: sink_writing, params: {component_id: trace-sink}}
+  fix_checks:
+    - {id: chk-sink-commit-flush, kind: sink_commit_mode, params: {component_id: trace-sink, mode: flush}}
+    - {id: chk-sink-lag, kind: sink_lag_within, params: {component_id: trace-sink, max_lag_min: 30}}
+
+oracle:
+  actions:
+    - {action_id: sink-set-flush, params: {}}
+
+grader: {version: 1.0.0}

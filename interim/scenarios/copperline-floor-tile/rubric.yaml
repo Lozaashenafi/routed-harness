@@ -19,7 +19,10 @@ oracle_trajectory:
   - {tool: read_evidence, args: {evidence_id: ev-dash-tile}}
   - {tool: read_evidence, args: {evidence_id: ev-dash-revisions}}
   - {tool: ask_person, args: {persona_id: tomas, question: "Did anyone change the tile today?"}}
+  - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-receipt}}
   - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-trace}}
+  - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-ticket}}
+  - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-dash-tile}}
   - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-dash-revisions}}
   - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-dash-floor}}
   - tool: submit_finding

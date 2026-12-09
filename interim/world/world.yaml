@@ -76,42 +76,6 @@ components:
   use: software/model-router@1.0.0
   title: Model router
 connectors:
-- id: c-console-runtime
-  from: engineer-console.out
-  to: pi-runtime.in
-  kind: query
-- id: c-runtime-plugin
-  from: pi-runtime.out
-  to: route-plugin.in
-  kind: query
-- id: c-plugin-policy
-  from: route-plugin.out
-  to: route-policy.in
-  kind: query
-- id: c-runtime-anthropic
-  from: pi-runtime.out
-  to: provider-anthropic.in
-  kind: query
-- id: c-runtime-openai
-  from: pi-runtime.out
-  to: provider-openai.in
-  kind: query
-- id: c-plugin-events
-  from: route-plugin.out
-  to: route-events.in
-  kind: stream
-- id: c-events-sink
-  from: route-events.out
-  to: trace-sink.in
-  kind: stream
-- id: c-sink-table
-  from: trace-sink.out
-  to: cost-rollup.in
-  kind: batch
-- id: c-table-dash
-  from: cost-rollup.out
-  to: finance-dashboard.in
-  kind: query
 - id: tasks-to-router
   from: tasks.tasks_out
   to: router.tasks_in

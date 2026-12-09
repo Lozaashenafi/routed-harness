@@ -1,1 +1,86 @@
-../../world/world.yaml
+id: software/lozaashenafi-copperline-routed-harness
+version: 1.0.0
+domain: software
+title: Copperline — the routed harness
+description: "**FICTIONAL.** Copperline is a 220-engineer payments company in Toronto. This world shows one\npart of its platform: the routing harness that decides, for every LLM call its engineers' coding\nagent makes, which model runs it and at what reasoning effort. Everything below is invented\ncompany detail except where a claim is tagged with its source.\n\n## 1. People and owners\n\n| Who | Owns | Accountable for |\n|---|---|---|\n| **Tooling team** — Mei Okonkwo (lead), Dan Reyes | Pi 1.8.0 and the routing plugin | The plugin, its tests, the price table, the decision engines, traces |\n| **Security** — Aisha Bello (appsec lead) | Policy floors for `payments/` and `auth/` | Minimum tier per path; no route below floor without a signed exception |\n| **FinOps** — Tomas Lindqvist | Cost dashboard, monthly budget | Budget ceilings, cost-per-task reporting, cache-hit trend |\n| **Platform SRE on-call** — rotating, 8 engineers | Pager | Paged for: budget burn > 3x hourly baseline, cache-hit ratio collapse, provider 5xx/latency breach, kill switch engaged |\n| **Payments engineer** — Priya Raman | `payments/ledger` services | The person who complains when routing makes her day worse |\n| **Auth engineer** — Sam Oyelaran | `auth/` token services | Same, for auth |\n\nEscalation: SRE pages Tooling; Tooling cannot change a Security floor — only Security can.\n\n## 2. The plugin as responders see it\n\n- **Policy file** — `route-policy.yaml`, **v1.4**, owner Tooling, co-signed Security + FinOps.\n  Readable by a non-engineer: allowed models, per-path minimum tier, cost ceiling per task,\n  latency target, step-up/step-down/no-switch rules. **Review rule:** any change to a path floor\n  needs Security approval in the PR; any change to a ceiling needs FinOps; Tooling cannot\n  self-approve either.\n- **Two engines, swappable:** `rules` (no LLM — ordered table over path, diff size, test\n  presence, prior failure) and `judge` (hosted decision model reading the same features).\n  Selectable per run; both emit the same record shape.\n- **Decision record** — one JSON object per LLM call: policy version, price-table version,\n  engine, features, chosen model + effort, reason codes, engine confidence.\n- **`/route`** — slash command. Shows the route for the next task and why; `--explain` prints the\n  reason codes.\n- **Receipt** — per task: routes taken, tokens, cache reads/writes, cost, latency, whether policy\n  floors were respected.\n- **Kill switch** — one flag; when set, the plugin stops choosing and passes everything to the\n  default model, writing a `kill` record. Deliberately boring and local.\n\n## 3. Providers\n\nTwo providers, reached directly. Multipliers only — no dollar figure below is quoted from OpenAI\nbecause their page defers to a separate pricing page I have not read (**UNVERIFIED**).\n\n**Provider A — Anthropic (Claude).** [DOCUMENTED, Step 1]\n- Sonnet 5.5: base input $2/MTok, 5 m write $2.50, 1 h write $4, cache hit $0.10, output $10.\n- Cache lifetime 5 min default (refreshes free on each use) or 1 h opt-in; write 1.25x (5 m) /\n  2x (1 h); read 0.1x, or 0.05x on Sonnet 5.5 and Opus 5.5.\n- Minimum cacheable prefix 512 tokens on Sonnet 5.5; below it, cache fields read 0 with no error.\n- Thinking config always invalidates message blocks; `output_config.effort` can invalidate message\n  blocks and, on some models, tools/system too.\n- Model switch: **NOT DOCUMENTED at API level** — only Claude Code's \"each model has its own\n  cache\". Treated as UNVERIFIED here.\n\n**Provider B — OpenAI.** [DOCUMENTED, Step 1]\n- GPT-5.6+: 30 min minimum lifetime default, 12 h option; write 1.25x (30 m) / 2.5x (12 h), total\n  rates not surcharges; read 0.1x, 0.05x on GPT-6.2 Sol and 6.2 Astra.\n- Minimum cacheable prefix 1,024 visible tokens.\n- A 30-minute read refreshes coverage; a 12 h entry is not restarted by a read.\n- Changing top-level `reasoning.effort` \"can rewrite instructions in the hidden system\n  instructions\"; a `configuration_update` input item preserves the prefix.\n- Base $/MTok and per-model cached rate: **UNVERIFIED** — must come from the API pricing page\n  before any receipt shows dollars.\n\nConsequence for the world: a cross-provider step-down changes both the model and the cache\nnamespace, so the switch-cost calculation has to price a full rewrite, not a cache hit.\n\n## 4. Gateway\n\n**There is none.** Pi calls each provider API directly, using its own credentials. The plugin sees\na call before it leaves the process and can only set model and effort; it cannot set cache keys,\nbreakpoints, retention, or `configuration_update` items. Every cache-related cost the plugin\ncauses is a side effect of its model/effort choice, never a cache parameter it controls.\n**FICTIONAL** as an org decision; the constraint follows from the Pi extension model\n[DOCUMENTED: Pi extensions].\n\n## 5. Where each signal is read\n\n| Signal | Where | Read by |\n|---|---|---|\n| Cost burn, cost per task, cache-hit ratio | FinOps dashboard | FinOps, SRE on-call |\n| Request-level trace (JSONL) — route, tokens, cache read/write, latency, reason codes | `traces/` JSONL, one line per call | Tooling, SRE during an incident |\n| Policy and price-table lint, unit tests | CI on PR | Tooling, and Security for floor changes |\n| Benchmark scores | Harbor 0.28.0 output (SWE-rebench), Saturday | Tooling, reviewers |\n| Per-task receipt | Written next to the task's output | Engineers, managers, FinOps |\n| Alerts | Pager → SRE on-call | SRE, who then pages Tooling |\n"
+components:
+- id: engineer-console
+  use: builtin/ui_app@1
+  title: engineer's Pi session
+- id: pi-runtime
+  use: builtin/gateway@1
+  title: Pi 1.8.0 runtime
+- id: route-plugin
+  use: builtin/service@1
+  title: route-plugin
+- id: route-policy
+  use: builtin/knowledge_base@1
+  title: route-policy.yaml
+  props:
+    docs:
+    - id: kb-route-policy
+      title: route-policy.yaml (v1.4)
+      kind: runbook
+      owner: tooling team
+      updated: '2026-11-14'
+      status: current
+      keywords:
+      - route-policy
+      - floor
+      - tier
+      - ceiling
+      - step-up
+      - step-down
+      lines:
+      - Version 1.4, in force since 2026-11-14.
+      - A path floor names the lowest model tier a task on that path may use.
+      - A ceiling names the highest cost per task the plugin may plan for.
+      - Only security may change a floor, and only in a reviewed pull request.
+- id: provider-anthropic
+  use: builtin/external_api@1
+  title: Provider A — Anthropic
+- id: provider-openai
+  use: builtin/external_api@1
+  title: Provider B — OpenAI
+- id: route-events
+  use: builtin/message_log@1
+  title: route-events
+  props:
+    partitions: 4
+    rate_per_min: 3
+    retention_hours: 168
+- id: trace-sink
+  use: builtin/object_store@1
+  title: traces/
+  props:
+    role: sink
+    source: route-events
+    files: hourly_parquet
+- id: cost-rollup
+  use: builtin/table@1
+  title: cost.per_task
+  props:
+    source: trace-sink
+    partitioned_by: hour
+- id: finance-dashboard
+  use: builtin/dashboard@1
+  title: FinOps cost dashboard
+  props:
+    source: cost-rollup
+    metric: LLM calls
+    ratio_bp: 10000
+- id: tasks
+  use: software/task-runner@1.0.0
+  title: Draft tasks
+- id: router
+  use: software/model-router@1.0.0
+  title: Model router
+connectors:
+- id: tasks-to-router
+  from: tasks.tasks_out
+  to: router.tasks_in
+  kind: query
+- id: router-to-tasks
+  from: router.results_out
+  to: tasks.results_in
+  kind: query

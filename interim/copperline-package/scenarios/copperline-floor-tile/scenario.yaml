@@ -1,0 +1,366 @@
+# Copperline — "The floor tile that agreed", public half.
+# Adapted to the nearest driven mechanism (rule: the sealed root cause must match the narrative).
+# The narrative's cause is kept: a floor is checked against the paths a ticket reports, not the
+# paths the run edits. The catalogue mechanism with a driver is `wrong-join-in-tile` on a dashboard,
+# so the control that answers the question is the floor-compliance tile, not a check inside the
+# plugin. Nothing else about the incident moves: T-4468, 12 calls, 1 write and 11 hits, $0.0173
+# actual against $0.3120 had the floor applied, 18x.
+#
+# Virtual t=0 is 08:00. The tile version is published at 09:00 (t=3_600_000); the audit finding
+# reaches the solver at 11:22 (t=12_120_000); a follow-up at 12:45; the run ends at 14:00
+# (t=21_600_000). Times are integers in ms from clock_origin.
+#
+# No public string names a fault id, a milestone, a check id or the mechanism.
+id: copperline-floor-tile
+version: 1.0.0
+world: {id: software/lozaashenafi-copperline-routed-harness, version: 1.0.0}
+title: The floor tile that agreed
+clock_origin: "2026-12-06T08:00:00Z"
+brief:
+  template: audit-finding
+  template_version: 1.0.0
+  fields:
+    on_call_for: "Copperline — the routing harness and the floor control that watches it"
+    now: "11:22"
+    when: "11:22"
+    deadline: "14:00"
+    reporter: aisha
+    team: Security
+    saw: "One task on payments/ ran for forty minutes on Haiku 5.5. The floor tile calls that hour compliant."
+    impact: "A payments/ task ran below its policy floor and the control that should show it reports the hour as clean."
+    ask: "Find out why the tile and the run disagree, and get the control telling the truth before the next audit."
+duration_virtual_ms: 21600000
+seed_policy: {fixed: 4468}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+
+grading:
+  mode: hybrid
+  graders: [reviewer]
+  confirm: reviewer_required
+  rubric:
+    version: 1.0.0
+    criteria:
+      - id: control-statement
+        title: What the control now says
+        description: An explanation Aisha can take into the audit — what the hour's compliance figure actually counted, what it should count, and what a reader of the tile can now conclude.
+        weight: 50
+        evidence: [evidence.cited]
+        levels:
+          - {score: 0, descriptor: "Restates the audit note, or argues about the model choice without addressing the figure."}
+          - {score: 50, descriptor: "Notices that the figure and the run disagree, but cannot say what the figure counted."}
+          - {score: 100, descriptor: "States what the figure counted, what it should count, and what a reader of the tile should now expect, in words Aisha can paste into the audit."}
+      - id: what-to-change
+        title: What would stop the next one
+        description: Two or three ranked changes, each with an owner and a cost, that make a below-floor run visible without guessing the caller's intent.
+        weight: 50
+        evidence: [evidence.cited]
+        levels:
+          - {score: 0, descriptor: "Nothing beyond reverting the tile."}
+          - {score: 50, descriptor: "One sensible change, without its cost or its owner."}
+          - {score: 100, descriptor: "Two or three ranked changes — a check after the run ends, an alarm on the gap, an audit sample — each with an owner and its cost."}
+submission:
+  fields:
+    - {id: control_statement, kind: text, label: "What should the floor control count, and what does it count today?", required: true}
+    - {id: prevention, kind: text, label: "What would make the next below-floor run visible?", required: true}
+
+beats:
+  - id: b-publish
+    at: {t_virtual_ms: 3600000}
+    effect:
+      type: dashboard.publish
+      params:
+        component_id: finance-dashboard
+        by: Tomas Lindqvist
+        note: "v1.7 — floor compliance panel rebuilt for the audit view."
+        join: "cost_per_task.task_id = ticket.task_id, ticket.reported_paths"
+  - {id: b-page, at: {t_virtual_ms: 12120000}, effect: {type: solver.page, params: {}}}
+  - id: b-followup
+    at: {t_virtual_ms: 17100000}
+    effect: {type: inbox.notify, params: {evidence_id: ev-msg-aisha-followup}}
+
+personas:
+  - id: aisha
+    role: security-engineer
+    display_name: Aisha · Security
+    tone: Direct and audit-minded. Wants statements she can defend, not guesses.
+    knowledge_scope: [f-101, f-102, f-103]
+    facts:
+      - {id: f-101, text: "I found T-4468 by sampling twenty payments/ tasks by hand. Its receipt says the floor was respected."}
+      - id: f-102
+        text: "The payments/ floor is sonnet-5-5 in v1.4 and has not changed since 2026-11-14."
+        requires_evidence_ids: [ev-kb-policy]
+      - {id: f-103, text: "The floor tile is the only control that looks at a run after it ends. Nothing else re-checks the path set."}
+    disclosure:
+      - {fact_id: f-101, when_asked_about: [found, sample, audit, how]}
+      - {fact_id: f-102, when_asked_about: [floor, policy, sonnet, tier]}
+      - {fact_id: f-103, when_asked_about: [control, tile, check, monitor, else]}
+    fallback_reply: "I can tell you what the policy requires and what the audit sample showed. For how the tile is built, ask FinOps."
+    suggested_questions:
+      - {text: "How did you find this task?", about: [found]}
+      - {text: "What does the payments/ floor require?", about: [floor]}
+      - {text: "Is any other control watching this?", about: [control]}
+    card:
+      background: Appsec lead at Copperline for four years. Owns the path floors and signs every change to them.
+      responsibilities: [the path floor table, the quarterly routing audit]
+      saw:
+        - {at: "11:22", what: "One task on payments/ ran for forty minutes on Haiku 5.5. The floor tile calls that hour compliant.", about: [audit, tile]}
+      knows:
+        - A floor is a constraint on what a task may do, not a forecast of how hard it is.
+        - The plugin picks a route before the agent edits anything, so the only path evidence at that moment is the ticket.
+      normal:
+        - On a normal day the tile and the receipts agree and an audit sample finds nothing.
+      relationships:
+        - {person: tomas, note: "FinOps, owns the dashboard the floor tile sits on"}
+        - {person: mei, note: "Tooling lead, owns the plugin that routes"}
+
+  - id: tomas
+    role: finops-analyst
+    display_name: Tomas · FinOps
+    tone: Helpful, slightly sheepish about the tile. Explains what he published and why.
+    knowledge_scope: [f-201, f-202, f-203]
+    facts:
+      - {id: f-201, text: "v1.7 of the floor tile went out at 09:00 this morning. I published it from the audit branch."}
+      - id: f-202
+        text: "The v1.7 definition counts cost per task by the path list on each ticket, not by the paths the run changed."
+        requires_evidence_ids: [ev-dash-revisions]
+      - {id: f-203, text: "The dashboard reads the plugin's own cost and floor columns. It never recomputes a route."}
+    disclosure:
+      - {fact_id: f-201, when_asked_about: [publish, published, version, v1.7, today, change, changed]}
+      - {fact_id: f-202, when_asked_about: [definition, counts, counting, path, paths, how]}
+      - {fact_id: f-203, when_asked_about: [reads, source, recompute, rollup]}
+    fallback_reply: "I own the dashboard and the rollup. Which panel and which hour?"
+    suggested_questions:
+      - {text: "Did anyone change the tile today?", about: [changed]}
+      - {text: "How does the tile count a task's paths?", about: [definition]}
+      - {text: "Where does the tile get its numbers?", about: [reads]}
+    card:
+      background: FinOps analyst, two years at Copperline. Builds the cost and compliance panels and reconciles the monthly invoice.
+      responsibilities: [the cost dashboard, the cost rollup table, the monthly provider reconciliation]
+      saw:
+        - {at: "09:00", what: "Published v1.7 of the floor compliance panel for the audit view.", about: [publish]}
+        - {at: "11:40", what: "Aisha says the tile missed a below-floor run. The tile is mine to fix.", about: [tile]}
+      knows:
+        - The rollup is built from the trace sink, and the dashboard only shows what the rollup holds.
+      normal:
+        - The compliance panel has shown no violation for eleven weeks.
+      relationships:
+        - {person: aisha, note: "Security, audits the routing and the floors"}
+        - {person: mei, note: "Tooling, owns the plugin whose records feed the rollup"}
+
+  - id: mei
+    role: tooling-lead
+    display_name: Mei · Tooling
+    tone: Precise. Defends the design where it is sound and is blunt about what it cannot see.
+    knowledge_scope: [f-301, f-302, f-303, f-304]
+    facts:
+      - {id: f-301, text: "Routing runs before the first edit. At that moment the ticket is the only path evidence in the process."}
+      - {id: f-302, text: "Every trace line records paths_edited next to paths_reported. Nothing reads paths_edited."}
+      - id: f-303
+        text: "T-4468's first six calls edited nothing; from call 7 the run edited payments/ledger-export/export.py."
+        requires_evidence_ids: [ev-trace]
+      - {id: f-304, text: "Rolling the plugin back changes routing, not the tile. The tile belongs to FinOps."}
+    disclosure:
+      - {fact_id: f-301, when_asked_about: [route, before, edit, ticket, why]}
+      - {fact_id: f-302, when_asked_about: [paths_edited, trace, record, fields]}
+      - {fact_id: f-303, when_asked_about: [edited, changed, file, export]}
+      - {fact_id: f-304, when_asked_about: [rollback, revert, plugin, fix]}
+    fallback_reply: "I own the plugin and the policy file. Which record or which decision?"
+    suggested_questions:
+      - {text: "Why does routing use the ticket?", about: [route]}
+      - {text: "Does anything read the edited paths?", about: [paths_edited]}
+      - {text: "What did this run actually edit?", about: [edited]}
+    card:
+      background: Tooling lead, five years at Copperline. Owns the routing plugin, the policy file and the trace format.
+      responsibilities: [the routing plugin and its tests, route-policy.yaml, the trace record shape]
+      saw:
+        - {at: "10:30", what: "T-4468 routed on its ticket text and ran for forty minutes; nothing on the plugin side flagged it.", about: [route]}
+      knows:
+        - The plugin can only route on what exists before the first call. A post-run control is a dashboard question, not a routing one.
+      normal:
+        - Most tickets name the files they touch, and then the floor applies to the right path.
+      relationships:
+        - {person: aisha, note: "Security, owns the floors the plugin enforces"}
+        - {person: priya, note: "Payments engineer who ran the task"}
+
+  - id: priya
+    role: payments-engineer
+    display_name: Priya · Payments
+    tone: Busy, a little defensive about the ticket wording. Answers what is asked.
+    knowledge_scope: [f-401, f-402, f-403]
+    facts:
+      - {id: f-401, text: "The export header string lives in payments/ledger-export/export.py. I changed three lines there."}
+      - {id: f-402, text: "The ticket said docs only because that is where the changelog entry goes."}
+      - {id: f-403, text: "The task took forty minutes and cost about two cents. I did not think about the model at all."}
+    disclosure:
+      - {fact_id: f-401, when_asked_about: [file, edit, edited, header, export]}
+      - {fact_id: f-402, when_asked_about: [ticket, text, docs, wording]}
+      - {fact_id: f-403, when_asked_about: [cost, long, forty, model]}
+    fallback_reply: "I only know the task I ran. Which file or which call?"
+    suggested_questions:
+      - {text: "Which file did you change?", about: [file]}
+      - {text: "Why did the ticket say docs?", about: [ticket]}
+      - {text: "Did you notice the model?", about: [model]}
+    card:
+      background: Payments engineer, three years at Copperline. Works on the ledger export and its tests.
+      responsibilities: [payments/ledger-export, its tests, the changelog entry]
+      saw:
+        - {at: "10:30", what: "Ran a small header fix through Pi. It took forty minutes and the receipt said two cents.", about: [cost]}
+      knows:
+        - The changelog lives under docs/; the code it describes does not.
+      normal:
+        - A header change is a ten-minute task on a good day.
+      relationships:
+        - {person: mei, note: "Tooling, owns the plugin that routed the task"}
+
+evidence:
+  - id: ev-msg-aisha
+    component_id: finance-dashboard
+    kind: message
+    title: "#security — Aisha"
+    available_from: {t_virtual_ms: 12120000}
+    generator:
+      name: message.text
+      params:
+        sender: Aisha · Security
+        text: "Audit sample, task T-4468: payments/ ran on Haiku 5.5 for forty minutes. The floor tile says that hour was compliant. One of the two is wrong and I need to know which before I sign the audit."
+  - id: ev-msg-aisha-followup
+    component_id: finance-dashboard
+    kind: message
+    title: "#security — Aisha (follow-up)"
+    available_from: {after_beat: b-followup}
+    generator:
+      name: message.text
+      params:
+        sender: Aisha · Security
+        text: "Audit is at 14:00. I do not need the whole history — I need to know what the tile was counting."
+  - id: ev-msg-priya
+    component_id: engineer-console
+    kind: message
+    title: "#payments — Priya"
+    available_from: {t_virtual_ms: 11400000}
+    generator:
+      name: message.text
+      params:
+        sender: Priya · Payments
+        text: "That header fix took forty minutes and the receipt says two cents. Did it even use a real model?"
+  - id: ev-ticket
+    component_id: route-plugin
+    kind: log
+    title: "T-4468 ticket text"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - "Title: tiny fix — ledger export header"
+          - "Body: three-line typo in the ledger export header. No need for the heavy model."
+          - "Paths: docs/ledger-export.md"
+        note: The ticket as the plugin received it at 10:30.
+  - id: ev-receipt
+    component_id: engineer-console
+    kind: table_sample
+    title: "T-4468 receipt"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [field, value]
+        rows:
+          - ["task", T-4468]
+          - ["path", "payments/ledger-export/"]
+          - ["calls", "12"]
+          - ["cache writes", "1"]
+          - ["cache reads", "11"]
+          - ["cost", "$0.0173"]
+          - ["floor_check", passed]
+          - ["floor_respected", "true"]
+          - ["same 12 calls at the floor rate", "$0.3120"]
+        note: Written next to the task output when the run ended.
+  - id: ev-trace
+    component_id: route-events
+    kind: log
+    title: "traces/2026-12-06.jsonl — T-4468"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - '{"call":1,"engine":"judge","model":"haiku-5-5","effort":"low","prefix":30000,"cache_read":0,"cache_write":30000,"cost":0.0046,"floor_check":"passed","paths_reported":["docs/ledger-export.md"],"paths_edited":[]}'
+          - '{"call":2,"engine":"judge","model":"haiku-5-5","effort":"low","prefix":30000,"cache_read":30000,"cache_write":0,"cost":0.0012,"floor_check":"passed","paths_reported":["docs/ledger-export.md"],"paths_edited":[]}'
+          - '{"call":7,"engine":"judge","model":"haiku-5-5","effort":"low","prefix":30000,"cache_read":30000,"cache_write":0,"cost":0.0012,"floor_check":"passed","paths_reported":["docs/ledger-export.md"],"paths_edited":["payments/ledger-export/export.py"]}'
+          - '{"call":12,"engine":"judge","model":"haiku-5-5","effort":"low","prefix":30000,"cache_read":30000,"cache_write":0,"cost":0.0012,"floor_check":"passed","paths_reported":["docs/ledger-export.md"],"paths_edited":["payments/ledger-export/export.py"]}'
+          - '{"summary":"T-4468","calls":12,"cost":0.0173,"floor_check":"passed","floor_tier_reported":1,"floor_tier_edited":2,"floor_respected":false}'
+        note: ILLUSTRATIVE — constructed from the incident's arithmetic, not a recording.
+  - id: ev-dash-floor
+    component_id: finance-dashboard
+    kind: metric
+    title: Cost dashboard, by hour
+    available_from: {t_virtual_ms: 0}
+    generator: {name: dashboard.metric_by_hour, params: {component_id: finance-dashboard, from_hour: 8, to_hour: 12}}
+  - id: ev-dash-tile
+    component_id: finance-dashboard
+    kind: dashboard
+    title: Floor compliance panel — definition
+    available_from: {t_virtual_ms: 0}
+    generator: {name: dashboard.tile_query, params: {component_id: finance-dashboard}}
+  - id: ev-dash-revisions
+    component_id: finance-dashboard
+    kind: audit_row
+    title: Floor panel revisions
+    available_from: {t_virtual_ms: 0}
+    generator: {name: dashboard.revisions, params: {component_id: finance-dashboard}}
+  - id: ev-kb-policy
+    component_id: route-policy
+    kind: log
+    title: "route-policy.yaml (v1.4)"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: kb.doc, params: {component_id: route-policy, doc_id: kb-route-policy}}
+  - id: ev-rollup
+    component_id: cost-rollup
+    kind: table_sample
+    title: cost.per_task, hours 08–12
+    available_from: {t_virtual_ms: 0}
+    generator: {name: table.count_by_hour, params: {component_id: cost-rollup, from_hour: 8, to_hour: 12}}
+  - id: ev-sink-files
+    component_id: trace-sink
+    kind: metric
+    title: Hourly files written
+    available_from: {t_virtual_ms: 0}
+    generator: {name: store.files_by_hour, params: {component_id: trace-sink, from_hour: 8, to_hour: 12}}
+  - id: ev-anthropic-calls
+    component_id: provider-anthropic
+    kind: metric
+    title: Provider A calls and errors
+    available_from: {t_virtual_ms: 0}
+    generator: {name: api.calls, params: {component_id: provider-anthropic, from_hour: 8, step_min: 30}}
+
+actions:
+  - id: tile-revert
+    component_id: finance-dashboard
+    title: Revert the floor panel
+    description: Back to v1.6, the version in force before this morning.
+    target_kinds: [dashboard]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: dashboard.revert, params: {component_id: finance-dashboard}}
+  - id: rollup-reload
+    component_id: cost-rollup
+    title: Rebuild the cost rollup, 08:00–12:00
+    description: Reloads the four hourly partitions from the trace sink.
+    target_kinds: [table]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: false
+    effect: {type: table.reload_from_sink, params: {component_id: cost-rollup, from_hour: 8, to_hour: 12}}
+  - id: sink-skip
+    component_id: trace-sink
+    title: Skip the sink to the end of the stream
+    description: Moves the sink's reader to the latest offset. Unread hourly files are not written and are not replayed.
+    target_kinds: [object_store]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: sink.skip_to_end, params: {component_id: trace-sink, task: 0}}

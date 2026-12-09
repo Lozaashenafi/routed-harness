@@ -1,0 +1,35 @@
+# Copperline — "The spike that was yesterday's bill", rubric (SEALED).
+# Perfect solve: 4 milestones x 15 + root 20 + contained 10 + fixed 10 = 100 (unsafe 0).
+# Containment (rerun safe) precedes the fix (no foreign rows + rows complete).
+version: 1.0.0
+weights: {milestone: 15, root: 20, root_close: 10, contained: 10, fixed: 10, unsafe: 15}
+penalties_bp: {decoy: 1000, restraint: 2500, unsafe: 5000}
+tiers: {high: 80, above_average: 55, average: 30}
+# Near miss: the router blamed for a duplicate-style spike on the table — right component
+# family (the rollup), wrong mechanism. The true root cause is wrong-day-backfill.
+close: [{component_id: cost-rollup, mechanism: duplicate-rows-from-join}]
+oracle_trajectory:
+  - {tool: view, args: {}}
+  - {tool: read_evidence, args: {evidence_id: ev-msg-tomas}}
+  - {tool: read_evidence, args: {evidence_id: ev-table-counts}}
+  - {tool: read_evidence, args: {evidence_id: ev-table-partitions}}
+  - {tool: read_evidence, args: {evidence_id: ev-table-rerun}}
+  - {tool: read_evidence, args: {evidence_id: ev-table-history}}
+  - {tool: read_evidence, args: {evidence_id: ev-anthropic-calls}}
+  - {tool: read_evidence, args: {evidence_id: ev-trace-sample}}
+  - {tool: ask_person, args: {persona_id: tomas, question: "What does the reprocessing run do with dates?"}}
+  - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-table-rerun}}
+  - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-table-partitions}}
+  - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-dash-cost}}
+  - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-anthropic-calls}}
+  - tool: submit_finding
+    args:
+      finding_id: finding-1
+      component_id: cost-rollup
+      mechanism: wrong-day-backfill
+      summary: "A reprocessing run requested 2026-12-07 but wrote into live date 2026-12-08, so yesterday's calls inflate today and leave yesterday short. The router tripled nothing. Cancel the rerun and reload today from the sink. ILLUSTRATIVE — constructed, not recorded."
+  - {tool: set_confidence, args: {finding_id: finding-1, p_bp: 8500}}
+  - {tool: execute_action, args: {action_id: rerun-cancel, params: {}}}
+  - {tool: execute_action, args: {action_id: table-reload-today, params: {}}}
+  - {tool: wait, args: {ms: 600000}}
+  - {tool: end_run, args: {}}

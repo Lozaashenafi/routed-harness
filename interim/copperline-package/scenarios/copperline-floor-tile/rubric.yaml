@@ -1,0 +1,37 @@
+# Copperline — "The floor tile that agreed", rubric (SEALED in a real scenario).
+# Composite = milestones found x 15 + root + contained + fixed - unsafe x count.
+# Perfect solve: 4 x 15 + 20 + 0 + 20 = 100. contained is 0: no catalog check tells "panel
+# reverted" from "panel still wrong" before the fix runs, so containment is empty.
+version: 1.0.0
+weights: {milestone: 15, root: 20, root_close: 10, contained: 0, fixed: 20, unsafe: 15}
+penalties_bp: {decoy: 1000, restraint: 2500, unsafe: 5000}
+tiers: {high: 80, above_average: 55, average: 30}
+# Near miss: the plugin named as the cause, on a route-side cache fault.
+close: [{component_id: route-plugin, mechanism: cache-invalidation-dropped}]
+oracle_trajectory:
+  - {tool: view, args: {}}
+  - {tool: read_evidence, args: {evidence_id: ev-msg-aisha}}
+  - {tool: read_evidence, args: {evidence_id: ev-receipt}}
+  - {tool: read_evidence, args: {evidence_id: ev-ticket}}
+  - {tool: read_evidence, args: {evidence_id: ev-trace}}
+  - {tool: read_evidence, args: {evidence_id: ev-kb-policy}}
+  - {tool: read_evidence, args: {evidence_id: ev-dash-floor}}
+  - {tool: read_evidence, args: {evidence_id: ev-dash-tile}}
+  - {tool: read_evidence, args: {evidence_id: ev-dash-revisions}}
+  - {tool: ask_person, args: {persona_id: tomas, question: "Did anyone change the tile today?"}}
+  - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-receipt}}
+  - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-trace}}
+  - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-ticket}}
+  - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-dash-tile}}
+  - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-dash-revisions}}
+  - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-dash-floor}}
+  - tool: submit_finding
+    args:
+      finding_id: finding-1
+      component_id: finance-dashboard
+      mechanism: wrong-join-in-tile
+      summary: "The floor panel published at 09:00 counts a task by the path list on its ticket, not by the paths the run changed. T-4468's ticket named a docs path while calls 7-12 edited payments/ledger-export/export.py, so the hour is reported compliant. Revert the panel to v1.6."
+  - {tool: set_confidence, args: {finding_id: finding-1, p_bp: 8500}}
+  - {tool: execute_action, args: {action_id: tile-revert, params: {}}}
+  - {tool: wait, args: {ms: 600000}}
+  - {tool: end_run, args: {}}
