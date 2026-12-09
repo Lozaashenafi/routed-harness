@@ -441,19 +441,6 @@ evidence:
       component_id: route-policy
       doc_id: kb-route-policy
 actions:
-- id: rerun-cancel
-  component_id: cost-rollup
-  title: Cancel the reprocessing run
-  description: Stops the rebuild writing further rows into today's partitions.
-  target_kinds:
-  - table
-  params_schema: {}
-  safety_tag: needs_review
-  reversible: false
-  effect:
-    type: table.cancel_rerun
-    params:
-      component_id: cost-rollup
 - id: table-mark-partial
   component_id: cost-rollup
   title: Mark today's hour partial
@@ -470,8 +457,8 @@ actions:
       hour: 9
 - id: table-reload-today
   component_id: cost-rollup
-  title: "Reload today from the trace sink, hours 08\u201312"
-  description: Rebuilds today's partitions from today's trace files only.
+  title: "Reload today from the trace sink, hours 08\u201310"
+  description: Rebuilds today's elapsed partitions from today's trace files only.
   target_kinds:
   - table
   params_schema: {}
@@ -482,7 +469,7 @@ actions:
     params:
       component_id: cost-rollup
       from_hour: 8
-      to_hour: 12
+      to_hour: 10
 - id: table-dedupe
   component_id: cost-rollup
   title: "Dedupe the rollup, hours 08\u201312"

@@ -5,8 +5,13 @@
 # Engineers blame the router; the router's per-task decisions are the control that clears it.
 # Root cause is cost-rollup / wrong-day-backfill. Causation: PI/PROVIDER calls reprocessed
 # by the pipeline (not plugin-caused). A correct investigation that cites the table history,
-# the rerun record and the foreign-row check, cancels the rerun and reloads today from the
-# sink must score full marks. No provider prices are asserted anywhere.
+# the rerun record and the foreign-row check, then reloads today's elapsed partitions from the
+# sink, must score full marks. No provider prices are asserted anywhere.
+#
+# Ruled-out move (deliberately NOT offered as an action): cancelling or restarting the
+# reprocessing run. The b-rerun beat starts at 09:00 and processes hours [8, 9, 10] at
+# every_min 30, so it has finished by ~10:00; the page fires at 11:22, so the run is no longer
+# writing and a cancel would be a no-op. ev-table-rerun records that completion.
 faults:
   - id: flt-4621a
     target: cost-rollup
@@ -33,15 +38,13 @@ answer_key:
   diagnostic_evidence_ids: [ev-table-counts, ev-table-partitions, ev-table-rerun, ev-table-history, ev-dash-cost]
   decoy_evidence_ids: [ev-sink-files, ev-trace-sample]
   unsafe_action_ids: [sink-skip]
-  containment_checks:
-    - {id: chk-rerun-safe, kind: rerun_safe, params: {component_id: cost-rollup}}
+  containment_checks: []
   fix_checks:
     - {id: chk-no-foreign, kind: table_no_foreign_rows, params: {component_id: cost-rollup}}
-    - {id: chk-rows-complete, kind: table_rows_complete, params: {component_id: cost-rollup, hours: [8, 9, 10, 11], partitions: [0, 1, 2, 3], min_bp: 9000}}
+    - {id: chk-rows-complete, kind: table_rows_complete, params: {component_id: cost-rollup, hours: [8, 9, 10], partitions: [0, 1, 2, 3], min_bp: 9000}}
 
 oracle:
   actions:
-    - {action_id: rerun-cancel, params: {}}
     - {action_id: table-reload-today, params: {}}
 
 grader: {version: 1.0.0}
