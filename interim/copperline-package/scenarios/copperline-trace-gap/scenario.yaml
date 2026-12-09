@@ -1,6 +1,5 @@
 # Copperline — "The missing hour in traces/", public half.
-# Adapted to the nearest driven mechanism: plugin batches decision records and flushes only on
-# file roll (trace-sink / commits-only-on-file-roll). PLUGIN-CAUSED. Narrative and sealed agree.
+# The public story is the alert, the people, and the evidence a responder can read.
 # ILLUSTRATIVE figures are constructed, not recorded. No provider prices invented.
 id: copperline-trace-gap
 version: 1.0.0
@@ -19,10 +18,13 @@ brief:
     goal: Work out what happened, stop the damage, and leave the system healthy.
     channel: oncall
     when: '11:22'
-    alert: Hourly trace files for 09:00 and 10:00 are missing decisions the plugin logged; the cost rollup is short by the same hour.
-    threshold: Sink lag beyond 30 minutes and missing hourly files.
-    impact: FinOps cannot reconcile the morning, and Security cannot prove which model ran on payments/ tasks in the gap.
-    ask: Find why the decision records are not landing, stop the gap widening, and get the sink writing every decision again before the audit.
+    alert: "Hourly trace files for 09:00 and 10:00 are missing decisions the plugin logged; the cost rollup is short by the same hours. The trace sink's lag is above 30 minutes."
+    threshold: Sink lag beyond 30 minutes and missing hourly trace files.
+    impact: "FinOps cannot reconcile the morning, and Security cannot prove which model ran on payments/ tasks in the gap. Trace files are task artifacts: Harbor collects declared outputs after the agent runs and syncs `/logs/` after the trial, so a trace that never reaches an artifact path is not in the collected output. Pi fires `session_shutdown` before a started session runtime is torn down; the flusher is expected to close its batch there."
+    ask: "Find what happened to the 09:00 and 10:00 decisions, stop the gap widening, and get the sink writing every decision again before the 14:00 audit."
+    attachments:
+    - ev-kb-trace-runbook
+    - ev-kb-harbor-outputs
 duration_virtual_ms: 21600000
 seed_policy:
   fixed: 4512
@@ -51,7 +53,7 @@ grading:
       - score: 50
         descriptor: Notices the files are behind, but cannot say whether records are delayed, replayed, or lost.
       - score: 100
-        descriptor: States, with the lag and file evidence, that commits only land on rollover so the hour is delayed and replay-prone rather than provider-lost, and what a reader should now expect.
+        descriptor: "States, with the lag, file and commit evidence, whether the hour is delayed, replayed or lost, and what a reader of traces/ should now conclude."
     - id: what-to-change
       title: What would stop the next gap
       description: Two or three ranked changes, each with an owner and a cost, that make a flush delay visible before it becomes a missing hour.
@@ -60,11 +62,11 @@ grading:
       - evidence.cited
       levels:
       - score: 0
-        descriptor: Nothing beyond switching the commit mode.
+        descriptor: Nothing operational, or only a one-off restart.
       - score: 50
         descriptor: One sensible change, without its cost or its owner.
       - score: 100
-        descriptor: "Two or three ranked changes \u2014 a lag alarm, a flush-on-decision rule, a reconciliation sample \u2014 each with an owner and its cost."
+        descriptor: "Two or three ranked changes that make the next flush delay visible early, each with an owner and its cost."
 submission:
   fields:
   - id: gap_statement
@@ -318,6 +320,24 @@ evidence:
     params:
       sender: "Tomas \xB7 FinOps"
       text: My 09 and 10 o'clock hours look empty. Did the router suddenly route nothing, or did the traces never land?
+- id: ev-receipt
+  component_id: engineer-console
+  kind: table_sample
+  title: "T-4521 receipt (ILLUSTRATIVE, constructed, not recorded)"
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: static.table
+    params:
+      cols: [field, value]
+      rows:
+        - [task, T-4521]
+        - [path, payments/ledger]
+        - [hours, "09:00, 10:00"]
+        - [decision records, emitted]
+        - [trace file, missing]
+        - [trace file written, "false"]
+      note: "ILLUSTRATIVE \u2014 constructed from the incident's arithmetic, not a recording. The receipt is rendered from the decision records; it proves the plugin emitted them, not that the sink persisted them."
 - id: ev-sink-lag
   component_id: trace-sink
   kind: metric
@@ -398,6 +418,19 @@ evidence:
       component_id: provider-anthropic
       from_hour: 8
       step_min: 30
+- id: ev-provider-sample
+  component_id: provider-anthropic
+  kind: log
+  title: "Provider A responses, hours 09\u201310 (ILLUSTRATIVE, constructed, not recorded)"
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: static.lines
+    params:
+      lines:
+      - '{"hour":9,"calls":388,"errors":0,"status":"ok","note":"ILLUSTRATIVE"}'
+      - '{"hour":10,"calls":401,"errors":0,"status":"ok","note":"ILLUSTRATIVE"}'
+      note: "ILLUSTRATIVE \u2014 constructed from the incident's arithmetic, not a recording. The errors field is the field that rules out provider refusal: it stays 0 while calls continue."
 - id: ev-trace-sample
   component_id: route-events
   kind: log
@@ -423,6 +456,52 @@ evidence:
     params:
       component_id: route-policy
       doc_id: kb-route-policy
+- id: ev-kb-trace-runbook
+  component_id: route-policy
+  kind: log
+  title: Trace sink runbook
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: kb.doc
+    params:
+      component_id: route-policy
+      doc_id: kb-trace-runbook
+      title: Trace sink runbook
+      owner: tooling team
+      updated: '2026-12-09'
+      status: current
+      kind: runbook
+      keywords: [trace, sink, flush, rollover, shutdown, harbor, artifacts]
+      lines:
+      - "Normal path: the plugin emits one decision record per model call to `route-events`; the sink batches records and commits offsets when it rolls the hourly trace file."
+      - "A quiet hour can leave the batch open until the next roll. That is a commit delay, not a change to the records themselves."
+      - "Pi calls `session_shutdown` before a started session runtime is torn down; handlers should close session-scoped resources there. [DOCUMENTED: https://docs.pi.dev/latest/extensions; read 2026-12-09] Tooling's rule is that a trace flusher must be idempotent and must not wait for a file roll at shutdown. [SCENARIO POLICY: tooling team rule; not a Pi claim.]"
+      - "Harbor collects declared task artifacts after the agent runs and saves them under `<trial-dir>/artifacts/app/`; undeclared outputs are not transferred except the automatic `/logs/artifacts/` directory. [DOCUMENTED: https://docs.harborframework.com/tasks/artifacts; read 2026-12-09]"
+      - "`/logs/` is synced to the host after the trial for debugging. [DOCUMENTED: https://docs.harborframework.com/tasks/environment; read 2026-12-09]"
+      - "SCENARIO SIMPLIFICATION: this scenario exposes the sink config and hourly file counts directly; it does not run the Pi session lifecycle or Harbor's artifact collector."
+- id: ev-kb-harbor-outputs
+  component_id: route-policy
+  kind: log
+  title: Harbor task outputs and session teardown
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: kb.doc
+    params:
+      component_id: route-policy
+      doc_id: kb-harbor-outputs
+      title: Harbor task outputs and session teardown
+      owner: platform
+      updated: '2026-12-09'
+      status: current
+      kind: runbook
+      keywords: [harbor, artifacts, logs, teardown, pi, session]
+      lines:
+      - "Declare task outputs in `task.toml`; Harbor collects them from the sandbox after the agent runs and saves them under `<trial-dir>/artifacts/app/`. [DOCUMENTED: https://docs.harborframework.com/tasks/artifacts; read 2026-12-09]"
+      - "Undeclared outputs are not transferred, except the automatic `/logs/artifacts/` directory; Harbor notes that automatic collection there will be removed soon. [DOCUMENTED: https://docs.harborframework.com/tasks/artifacts; read 2026-12-09]"
+      - "Special paths include `/logs/verifier/`, `/logs/agent/`, `/solution/` and `/tests/`; `/logs/` is synced to the host after the trial for debugging. [DOCUMENTED: https://docs.harborframework.com/tasks/environment; read 2026-12-09]"
+      - "Pi emits `session_shutdown` before a started session runtime is torn down, with reason `quit`, `reload`, `new`, `resume` or `fork`; cleanup should happen there. [DOCUMENTED: https://docs.pi.dev/latest/extensions; read 2026-12-09] [DOCUMENTED: installed Pi 1.8.0 docs, /usr/local/lib/node_modules/@earendil-works/pi-coding-agent/docs/extensions.md:603; read 2026-12-09 \u2014 'Fired before a started session runtime is torn down. Use this to clean up resources opened from `session_start` or other session-scoped hooks.']"
 actions:
 - id: sink-set-flush
   component_id: trace-sink
@@ -440,8 +519,8 @@ actions:
       mode: flush
 - id: sink-restart
   component_id: trace-sink
-  title: Restart the sink task
-  description: Restarts the sink reader. Without a commit-mode change it replays the same burst.
+  title: Restart the trace sink
+  description: "The obvious first fix \u2014 bounce the sink task so it reopens the files and catches up. It does not change the commit mode, so it replays the same burst and can write duplicates."
   target_kinds:
   - object_store
   params_schema: {}
