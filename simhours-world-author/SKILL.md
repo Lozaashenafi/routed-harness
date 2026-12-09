@@ -28,8 +28,9 @@ Read these before you start, in this order:
    `beat_effects` and `action_effects` (behaviours a scenario can trigger), `mechanisms` (the fault
    mechanisms, with the kinds they apply to and whether the simulation has a driver) and the
    `worlds` already on the engine. Never invent a name that is not in it.
-4. `templates/world.yaml`: a complete made-up example ("Kettlewise") that compiles cleanly. Match its
-   depth; do not copy its story.
+4. `templates/world.yaml`: a complete made-up v1 example ("Kettlewise", data-platforms) that compiles
+   cleanly. Match its depth; do not copy its story. For any other domain start from
+   `templates/world-v2-software.yaml` ("Relaywise", a world v2 in `software`).
 
 If an agent pack came with this skill, its `WORLD.md` describes an existing world the same way you
 will describe yours: read it to see what a finished world offers.
@@ -50,6 +51,47 @@ one zip or split it; an admin can raise the cap.
 
 A world's id is `<domain>/<slug>`; an id without a `/` is in the `data-platforms` domain (guide
 §10.1).
+
+**Which schema your `world.yaml` is read with.** A world whose components carry `kind:` (as in
+`templates/world.yaml`) is a **v1** world: it is always in `data-platforms`, so its schema has no
+`domain` key and allows no `/` in its id. A world in **any other domain** (a `software` project, for
+example) is a **world v2** document: `domain: software`, id `software/<slug>`, and every component
+written with `use:` instead of `kind:`. At least one component is the domain's own
+(`use: software/model-router@1.0.0`: `component_palette` with `domain: software` lists them,
+`component_interface` gives their ports); units may sit beside them as `use: builtin/<kind>@1` with
+their params under `props`. Connectors are `{id, from: <component>.<port>, to: <component>.<port>,
+kind}`. Start from **`templates/world-v2-software.yaml`** (also the MCP resource
+`swan://examples/world-software`): it validates with `world_validate` and saves with
+`world_save_draft` or the project page's zip upload. `scripts/check.py` checks v1 worlds only; check
+a world v2 online (`world_validate`, or the project page's Check).
+
+On an assignment (a project, build or author assignment) the engine adds your **handle** to every
+id you save, so two people never collide: `software/copperline-routing` is stored as
+`software/<handle>-copperline-routing` (your handle is in `/api/auth/me`, from your email). Pick a
+plain id; never add your name yourself. The save's answer gives the stored id (and an `id_note`);
+either id works for you afterwards. Ids of library components you use stay as they are.
+
+## On a project assignment (spec 81)
+
+A project is one world v2 in the assignment's domain and its scenarios. Work on an MCP connection
+**bound to the project** (the project page's *Connect for this assignment*); no tool takes an
+`assignment_id`. In this order:
+
+1. `world_validate`, then `world_save_draft` (or `project_save_package` with `world.yaml`): your
+   first world becomes the project world.
+2. `scenario_save_draft` per scenario (`files`: `scenario.yaml`, `sealed.yaml`, `rubric.yaml`), or
+   one `project_save_package` for world and scenarios (`files` named as paths in the package:
+   `world.yaml`, `scenarios/<id>/scenario.yaml`, `…/sealed.yaml`, `…/rubric.yaml`; or `zip_base64`).
+   `dry_run` is true by default: nothing is kept until you call it again with `dry_run: false`.
+3. `project_scenario_check` per stored scenario (the Check that counts; queued), then poll
+   `project_scenario_check_status` (or `scenario_check_status` with the `job_id`) every few seconds
+   until it ends. `scenario_check` only previews files; only a passed `project_scenario_check` counts.
+4. `project_status`: the checklist (green or red, with why), each scenario's newest check,
+   attempts left, `can_submit` and `next_step`.
+5. `project_submit` when every item is green (`assignment_submit` does not submit a project).
+
+The project page does the same without MCP: *Upload package (zip)* (Check, then Save drafts), Check
+on each scenario, then Submit.
 
 ## Steps
 
@@ -144,7 +186,8 @@ published versions); create what is missing with `component_create_draft` and `c
 check the world with `world_validate` (each issue has a path, a code and a hint; the world hash is
 stable); a world of units is saved with `world_save_draft`, then `content_submit` and, under a
 `world.publish_trusted` grant, `content_publish_trusted`. A world of SwanScript components
-compiles and simulates (`world_simulate`) but is not stored on the engine yet.
+is stored too (`world_save_draft`, or `world.yaml` in a zip on the project page): as a world v2
+whose id is `<domain>/<slug>`, pinning published versions or your own drafts.
 
 ## If something is missing
 

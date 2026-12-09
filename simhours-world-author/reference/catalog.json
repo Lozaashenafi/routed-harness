@@ -27,6 +27,38 @@
     "type": "object"
    }
   },
+  "component.act": {
+   "kinds": [
+    "component"
+   ],
+   "params": {
+    "additionalProperties": false,
+    "description": "Run one of a composed (SwanScript) component's declared ``actions`` (TRP2 2026-12-09): the\nremediation a solver takes on a world v2 component (``set_plugin_field``, …), with its params.",
+    "properties": {
+     "action": {
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$",
+      "title": "Action",
+      "type": "string"
+     },
+     "component_id": {
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$",
+      "title": "Component Id",
+      "type": "string"
+     },
+     "params": {
+      "additionalProperties": true,
+      "title": "Params",
+      "type": "object"
+     }
+    },
+    "required": [
+     "component_id",
+     "action"
+    ],
+    "title": "ComponentAct",
+    "type": "object"
+   }
+  },
   "cron.pause": {
    "kinds": [
     "worker"
@@ -10590,6 +10622,78 @@
      "component_id"
     ],
     "title": "CallersWithinRateLimit",
+    "type": "object"
+   }
+  },
+  "component_state": {
+   "kinds": [
+    "component"
+   ],
+   "params": {
+    "additionalProperties": false,
+    "description": "A composed (SwanScript) component's observable state passes a test (TRP2 2026-12-09): the\nvalue at ``field`` (``state.<var>`` or ``derive.<name>``, then the map entry ``key`` when given)\ncompared with ``value`` by ``op``. An ordering ``op`` needs numbers on both sides; a missing\nfield or key, or a type mismatch, fails. Reads the run's component host, deterministically\n(the state is a pure function of seed, virtual time and actions).",
+    "properties": {
+     "component_id": {
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$",
+      "title": "Component Id",
+      "type": "string"
+     },
+     "field": {
+      "pattern": "^(state|derive)\\.[A-Za-z_][A-Za-z0-9_]{0,63}$",
+      "title": "Field",
+      "type": "string"
+     },
+     "key": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Key"
+     },
+     "op": {
+      "enum": [
+       "eq",
+       "ne",
+       "lt",
+       "le",
+       "gt",
+       "ge"
+      ],
+      "title": "Op",
+      "type": "string"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "title": "Value"
+     }
+    },
+    "required": [
+     "component_id",
+     "field",
+     "op",
+     "value"
+    ],
+    "title": "ComponentState",
     "type": "object"
    }
   },

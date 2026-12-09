@@ -139,6 +139,11 @@ max_age_min}` passes when a standing job really pulled that provider (a cache-se
 count). `gate-bypassed-by-mislabelled-source` takes `where` (only matching messages) and `writer_id`
 (rolling that worker back ends it); rolling a worker back also clears its jobs' planted defects. Params: `uv run swan scenario catalog`.
 
+**SwanScript components (world v2).** A fault on a composed component (`use:`) is observed by
+`component_state {component_id, field: state.<var>|derive.<name>, key?, op, value}` and repaired by
+an action whose effect is `component.act {component_id, action, params}` (one of the component's
+declared `actions`). Built-in check kinds and effects read units only.
+
 **Real-infra scenarios (spec 06 T06.24–T06.25).** A scenario with `infra` is graded from its
 recording. An end-of-run probe is a sealed script,
 `seeds/scenarios/sealed/<id>/probe/<component_id>/<probe_id>.sh`, run in that component's stack service as
@@ -495,7 +500,8 @@ its health view's line `schema reader: <subject> vN (from the registry at build 
 `vN-1`, while the log gains a `DEBUG schema resolution … using default` line only once a message
 written with the newer schema is read. Add the consumer's health view as evidence and list it in
 `diagnostic_evidence_ids`. `scenario_check` (MCP) and **Import & check** report per oracle run
-`diagnostic_reads` and `diagnostic_reads_differing`; a fault recipe (`fault_recipe_list` with the
+`diagnostic_reads` and `diagnostic_reads_differing` (in the admission report: files that compile
+are queued for admission, so over MCP read it from `scenario_check_status` once the job ends); a fault recipe (`fault_recipe_list` with the
 failure mode, then `fault_recipe_get`) lists under `produces.evidence` the generators its unit kind
 serves, which is where to look, not proof that one differs.
 

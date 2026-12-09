@@ -165,6 +165,7 @@ oracle_trajectory:            # tool calls; the compiler checks its executes equ
 | `stats_consistent` | `component_id` (stats_board) | the board's numbers over its window equal what its sources did |
 | `data_fresh` | `component_id` (external_api), `max_age_min` | a standing job really pulled the provider within `max_age_min` (a run served from its cache does not count; owner approved 2026-11-02) |
 | `deliveries_timely` | `component_id` (external_api), `source_id` (store), `since_min`, `max_delay_min` | every message created from sim minute `since_min` until `now − max_delay_min` first reached the API within `max_delay_min` |
+| `component_state` | `component_id` (a world v2 composed component), `field` (`state.<var>` / `derive.<name>`), `key` (optional map entry), `op` (`eq ne lt le gt ge`), `value` | the component's field compares true with `value` (ordering ops need numbers; a missing field fails). TRP2 2026-12-09, pending owner approval |
 
 ## Recorded checks (spec 06 T06.25, owner approved 2026-11-03)
 

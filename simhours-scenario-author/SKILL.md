@@ -125,7 +125,36 @@ exactly those. Start from the template's weights; the composite of a perfect sol
 
 **The sealed half never leaks.** No public string (the page, titles, people's facts and replies,
 params) may contain a fault id, a milestone id or description, a check id or the root-cause
-mechanism's id. Reword the public text instead.
+mechanism's id. Reword the public text instead. A SwanScript component's fault hook names
+(`policy_field_renamed`, …) are public: the world view lists them, so naming one is not a leak.
+A failed leakage check says which *kind* of sealed string leaked (fault id, check id, milestone
+description …) and where it was seen.
+
+**A fault on a SwanScript component** (a world v2 `use:` component such as
+`software/model-router`): built-in fix-check kinds read units only, so observe it with a
+`component_state` check and repair it with a `component.act` action that runs one of the
+component's declared `actions` (otherwise admission answers `no_symptom_checks`, and the compiler
+warns `root_cause_on_component_unchecked`):
+
+```yaml
+# scenario.yaml (public)
+actions:
+  - id: router-plugin-field
+    component_id: router
+    title: Point the routing plugin at a policy field
+    target_kinds: [component]
+    params_schema: {field: {type: string}}
+    safety_tag: writes_production
+    reversible: true
+    effect: {type: component.act, params: {component_id: router, action: set_plugin_field, params: {field: min_tier}}}
+# sealed.yaml (answer key)
+fix_checks:
+  - {id: chk-7d21, kind: component_state, params: {component_id: router, field: derive.floor, op: ge, value: 3}}
+```
+
+`field` is `state.<var>` or `derive.<name>` from the component's document (`key:` picks a map
+entry); `op` is `eq ne lt le gt ge` (ordering needs numbers). The check must fail at the page and
+pass after the oracle's action.
 
 ### 6. Check, fix, hand over
 
@@ -138,7 +167,17 @@ mechanism's id. Reword the public text instead.
    checklist from guide §11 with each line ticked or explained.
 4. Tell the author the next step: **upload the zip on the Sim Hours Author page → Import & check**
    (on a project assignment: **Upload package (zip)** on the Project card, when the project offers it).
+   On an assignment the engine adds the trainee's handle to the scenario's and world's ids
+   (`cache-ghost` is stored as `<handle>-cache-ghost`, and its `world.id` follows the world), so two
+   trainees never collide: keep plain ids in the files; the answer names the stored ids, and either
+   id works for that trainee afterwards.
    The engine compiles it and runs the six admission checks; its verdict is the one that counts.
+   Over MCP, `scenario_check` answers at once when the files do not compile (fix the codes it
+   names); files that compile are **queued** for the admission checks: the answer is
+   `{status: queued, job_id, position}`. Call `scenario_check_status` (or `job_status`) with that
+   `job_id` every few seconds until `status` is `passed`, `failed` or `error`; its `result` then
+   holds the report. Do not call `scenario_check` again in a loop: the same files are the same job,
+   and a newer version replaces your older queued one.
    If a check fails, guide §8 lists the usual fixes; bring the codes back here and fix them together.
    Once it passes, **Save as draft** on the same page stores it (and a new `world.yaml`) as drafts,
    which then go through submit, review and publish.

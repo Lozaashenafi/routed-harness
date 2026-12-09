@@ -1,0 +1,50 @@
+# TEACHING EXAMPLE (synthetic): "Relaywise", a small AI writing assistant in the software domain.
+# Written for the simhours-world-author skill. No company, person or system in it is real.
+#
+# This is a WORLD V2 document. The engine reads a world.yaml as v2 when every component has `use:`
+# (a component reference) and none has `kind:`; a world whose components carry `kind:` is a v1
+# world, whose schema has no `domain` key and allows no `/` in its id (v1 worlds are data-platforms).
+#
+# A world outside data-platforms needs:
+#   - `domain: software` and an id `software/<slug>` (the part before `/` is the domain);
+#   - at least one composed component of that domain: `use: software/<slug>@<version>`
+#     (component_palette lists them; pin an exact published version such as 1.0.0);
+#   - units may sit beside them: `use: builtin/<kind>@1` (unit_kinds lists them).
+# Connectors join `<component id>.<port id>` to `<component id>.<port id>`; component_interface
+# gives each component's ports, props and faults.
+id: software/relaywise
+version: 1.0.0
+domain: software
+title: Relaywise
+description: |
+  Relaywise drafts emails for small shops. A writer's request goes from the task runner to the
+  model router, which picks an LLM provider and returns the draft; the usage meter watches token
+  spend, and every request lands in the request log that on-call reads.
+components:
+  - id: tasks
+    use: software/task-runner@1.0.0
+    title: Draft tasks
+  - id: router
+    use: software/model-router@1.0.0
+    title: Model router
+  - id: provider
+    use: software/llm-provider@1.0.0
+    title: LLM provider
+  - id: meter
+    use: software/usage-meter@1.0.0
+    title: Usage meter
+  - id: flags
+    use: software/feature-flag-service@1.0.0
+    title: Feature flags
+  # A unit beside the composed components. Its kind name ("message_log": a log) is what the
+  # project check `has_observability` looks for: dashboard, traces, logs, metrics, alerts or CI.
+  - id: request-log
+    use: builtin/message_log@1
+    title: Request log
+    props: {partitions: 1, rate_per_min: 120, retention_hours: 24}
+connectors:
+  - {id: tasks-to-router, from: tasks.tasks_out, to: router.tasks_in, kind: query}
+  - {id: router-to-provider, from: router.requests_out, to: provider.requests_in, kind: query}
+  - {id: provider-to-router, from: provider.responses_out, to: router.responses_in, kind: query}
+  - {id: router-to-tasks, from: router.results_out, to: tasks.results_in, kind: query}
+  - {id: provider-usage, from: provider.usage_out, to: meter.usage_in, kind: stream}
