@@ -1,0 +1,330 @@
+# Copperline — the routed harness, as a Sim Hours world.
+# Converted from the world section of interim/world-draft.md (2026-12-08).
+# Every company, person and system detail is FICTIONAL. Nothing in this file is a fault:
+# scenarios plant faults on top and never edit the world.
+#
+# Data flow: an engineer's Pi session runs through the Pi runtime, which dispatches every model
+# request to one of the two providers; the routing plugin inside that process reads route-policy
+# and appends one record per call to the route-events log; the lake sink writes hourly files, the
+# cost rollup reads them into an hourly table, and the FinOps dashboard counts from that table.
+id: copperline-routed-harness
+version: 1.0.0
+title: Copperline — the routed harness
+description: |
+  **FICTIONAL.** Copperline is a 220-engineer payments company in Toronto. This world shows one
+  part of its platform: the routing harness that decides, for every LLM call its engineers' coding
+  agent makes, which model runs it and at what reasoning effort. Everything below is invented
+  company detail except where a claim is tagged with its source.
+
+  ## 1. People and owners
+
+  | Who | Owns | Accountable for |
+  |---|---|---|
+  | **Tooling team** — Mei Okonkwo (lead), Dan Reyes | Pi 1.8.0 and the routing plugin | The plugin, its tests, the price table, the decision engines, traces |
+  | **Security** — Aisha Bello (appsec lead) | Policy floors for `payments/` and `auth/` | Minimum tier per path; no route below floor without a signed exception |
+  | **FinOps** — Tomas Lindqvist | Cost dashboard, monthly budget | Budget ceilings, cost-per-task reporting, cache-hit trend |
+  | **Platform SRE on-call** — rotating, 8 engineers | Pager | Paged for: budget burn > 3x hourly baseline, cache-hit ratio collapse, provider 5xx/latency breach, kill switch engaged |
+  | **Payments engineer** — Priya Raman | `payments/ledger` services | The person who complains when routing makes her day worse |
+  | **Auth engineer** — Sam Oyelaran | `auth/` token services | Same, for auth |
+
+  Escalation: SRE pages Tooling; Tooling cannot change a Security floor — only Security can.
+
+  ## 2. The plugin as responders see it
+
+  - **Policy file** — `route-policy.yaml`, **v1.4**, owner Tooling, co-signed Security + FinOps.
+    Readable by a non-engineer: allowed models, per-path minimum tier, cost ceiling per task,
+    latency target, step-up/step-down/no-switch rules. **Review rule:** any change to a path floor
+    needs Security approval in the PR; any change to a ceiling needs FinOps; Tooling cannot
+    self-approve either.
+  - **Two engines, swappable:** `rules` (no LLM — ordered table over path, diff size, test
+    presence, prior failure) and `judge` (hosted decision model reading the same features).
+    Selectable per run; both emit the same record shape.
+  - **Decision record** — one JSON object per LLM call: policy version, price-table version,
+    engine, features, chosen model + effort, reason codes, engine confidence.
+  - **`/route`** — slash command. Shows the route for the next task and why; `--explain` prints the
+    reason codes.
+  - **Receipt** — per task: routes taken, tokens, cache reads/writes, cost, latency, whether policy
+    floors were respected.
+  - **Kill switch** — one flag; when set, the plugin stops choosing and passes everything to the
+    default model, writing a `kill` record. Deliberately boring and local.
+
+  ## 3. Providers
+
+  Two providers, reached directly. Multipliers only — no dollar figure below is quoted from OpenAI
+  because their page defers to a separate pricing page I have not read (**UNVERIFIED**).
+
+  **Provider A — Anthropic (Claude).** [DOCUMENTED, Step 1]
+  - Sonnet 5.5: base input $2/MTok, 5 m write $2.50, 1 h write $4, cache hit $0.10, output $10.
+  - Cache lifetime 5 min default (refreshes free on each use) or 1 h opt-in; write 1.25x (5 m) /
+    2x (1 h); read 0.1x, or 0.05x on Sonnet 5.5 and Opus 5.5.
+  - Minimum cacheable prefix 512 tokens on Sonnet 5.5; below it, cache fields read 0 with no error.
+  - Thinking config always invalidates message blocks; `output_config.effort` can invalidate message
+    blocks and, on some models, tools/system too.
+  - Model switch: **NOT DOCUMENTED at API level** — only Claude Code's "each model has its own
+    cache". Treated as UNVERIFIED here.
+
+  **Provider B — OpenAI.** [DOCUMENTED, Step 1]
+  - GPT-5.6+: 30 min minimum lifetime default, 12 h option; write 1.25x (30 m) / 2.5x (12 h), total
+    rates not surcharges; read 0.1x, 0.05x on GPT-6.2 Sol and 6.2 Astra.
+  - Minimum cacheable prefix 1,024 visible tokens.
+  - A 30-minute read refreshes coverage; a 12 h entry is not restarted by a read.
+  - Changing top-level `reasoning.effort` "can rewrite instructions in the hidden system
+    instructions"; a `configuration_update` input item preserves the prefix.
+  - Base $/MTok and per-model cached rate: **UNVERIFIED** — must come from the API pricing page
+    before any receipt shows dollars.
+
+  Consequence for the world: a cross-provider step-down changes both the model and the cache
+  namespace, so the switch-cost calculation has to price a full rewrite, not a cache hit.
+
+  ## 4. Gateway
+
+  **There is none.** Pi calls each provider API directly, using its own credentials. The plugin sees
+  a call before it leaves the process and can only set model and effort; it cannot set cache keys,
+  breakpoints, retention, or `configuration_update` items. Every cache-related cost the plugin
+  causes is a side effect of its model/effort choice, never a cache parameter it controls.
+  **FICTIONAL** as an org decision; the constraint follows from the Pi extension model
+  [DOCUMENTED: Pi extensions].
+
+  ## 5. Where each signal is read
+
+  | Signal | Where | Read by |
+  |---|---|---|
+  | Cost burn, cost per task, cache-hit ratio | FinOps dashboard | FinOps, SRE on-call |
+  | Request-level trace (JSONL) — route, tokens, cache read/write, latency, reason codes | `traces/` JSONL, one line per call | Tooling, SRE during an incident |
+  | Policy and price-table lint, unit tests | CI on PR | Tooling, and Security for floor changes |
+  | Benchmark scores | Harbor 0.28.0 output (SWE-rebench), Saturday | Tooling, reviewers |
+  | Per-task receipt | Written next to the task's output | Engineers, managers, FinOps |
+  | Alerts | Pager → SRE on-call | SRE, who then pages Tooling |
+components:
+  - id: engineer-console
+    kind: ui_app
+    title: engineer's Pi session
+    fidelity: simulated
+    ports: [{id: out, direction: out}]
+    params:
+      team: payments
+      label: UI APP
+      stat: 220 engineers, one session each
+      layout: {col: 0, row: 1}
+      config: [[Runs on, "the engineer's machine"], [Task, "one repo task at a time"]]
+      card:
+        purpose: The terminal session an engineer uses to run a task through Pi, and where the per-task receipt appears when it ends.
+        owner: every engineering team
+        quirks: [A session is one task; a second task is a second session.]
+
+  - id: pi-runtime
+    kind: gateway
+    title: Pi 1.8.0 runtime
+    fidelity: simulated
+    ports: [{id: in, direction: in}, {id: out, direction: out}]
+    params:
+      team: tooling
+      label: GATEWAY
+      stat: 1 process per session
+      layout: {col: 1, row: 1}
+      config: [[Version, "1.8.0"], [Credentials, "each provider's own"], [Gateway in front, "none"]]
+      card:
+        purpose: The agent process a task runs in. Every model request the plugin routes leaves through here, straight to the chosen provider's API.
+        owner: tooling team
+        quirks:
+          - Model and effort are chosen by the plugin inside this process; Pi sends what it is given.
+          - There is no proxy between this process and the providers.
+
+  - id: route-plugin
+    kind: service
+    title: route-plugin
+    fidelity: simulated
+    ports: [{id: in, direction: in}, {id: out, direction: out}]
+    params:
+      team: tooling
+      label: SERVICE
+      stat: rules engine selected
+      layout: {col: 1, row: 2}
+      config: [[Engines, "rules, judge"], [Policy, "route-policy.yaml v1.4"], [Emits, "decision record, receipt, trace line"]]
+      card:
+        purpose: Chooses a model and a reasoning effort for each call from the policy, the path, the diff and the last test result, and writes one decision record per call.
+        owner: tooling team
+        quirks:
+          - Both engines emit the same record shape, so a record never says which engine was wrong.
+          - The kill switch, when set, bypasses routing and passes everything to the default model.
+
+  - id: route-policy
+    kind: knowledge_base
+    title: route-policy.yaml
+    fidelity: simulated
+    ports: [{id: in, direction: in}, {id: out, direction: out}]
+    params:
+      team: tooling
+      label: KNOWLEDGE BASE
+      stat: v1.4
+      layout: {col: 0, row: 2}
+      config: [[Owner, tooling], [Co-signed, "security, finops"], [Format, "one YAML file"]]
+      card:
+        purpose: The readable policy the plugin routes from - allowed models, per-path minimum tier, cost ceiling, latency target and the step-up rules.
+        owner: tooling team, co-signed by security and finops
+        schedule: changed by PR only
+        quirks: [A floor change needs security approval in the PR; a ceiling change needs finops.]
+      docs:
+        - id: kb-route-policy
+          title: route-policy.yaml (v1.4)
+          kind: runbook
+          owner: tooling team
+          updated: "2026-11-14"
+          status: current
+          keywords: [route-policy, floor, tier, ceiling, step-up, step-down]
+          lines:
+            - "Version 1.4, in force since 2026-11-14."
+            - "A path floor names the lowest model tier a task on that path may use."
+            - "A ceiling names the highest cost per task the plugin may plan for."
+            - "Only security may change a floor, and only in a reviewed pull request."
+
+  - id: provider-anthropic
+    kind: external_api
+    title: Provider A — Anthropic
+    fidelity: simulated
+    ports: [{id: in, direction: in}]
+    params:
+      team: tooling
+      label: EXTERNAL API
+      stat: Sonnet 5.5, Opus 5.5, Haiku 5.5
+      layout: {col: 3, row: 0}
+      config:
+        - [Sonnet 5.5, "$2 in / $2.50 5m write / $10 out per MTok"]
+        - [Opus 5.5, "$4 in / $5 5m write / $20 out per MTok"]
+        - [Cache lifetime, "5 min default, 1 h opt-in"]
+      card:
+        purpose: The Claude API, reached directly with the session's own credentials. Prices and cache lifetimes in the config panel are the ones the plugin's price table uses.
+        owner: tooling team (commercial relationship held by finops)
+        quirks:
+          - A cache write costs more than an uncached read, so a write is only cheaper if the prefix is read again.
+          - Below the model's minimum cacheable prefix the cache fields read zero and nothing errors.
+
+  - id: provider-openai
+    kind: external_api
+    title: Provider B — OpenAI
+    fidelity: simulated
+    ports: [{id: in, direction: in}]
+    params:
+      team: tooling
+      label: EXTERNAL API
+      stat: GPT-5.6 and later
+      layout: {col: 3, row: 2}
+      config:
+        - [Cache TTL, "30 min default, 12 h option"]
+        - [Write, "1.25x (30m) / 2.5x (12h), total not additive"]
+        - [Read, "0.1x, or 0.05x on 6.2 Sol and 6.2 Astra"]
+      card:
+        purpose: The second provider, reached directly. It is the cross-provider step-down target, so its cache namespace is separate from Provider A's.
+        owner: tooling team (commercial relationship held by finops)
+        quirks:
+          - Base dollars per million tokens are not in the plugin's price table for this provider.
+
+  - id: route-events
+    kind: message_log
+    title: route-events
+    fidelity: simulated
+    ports: [{id: in, direction: in}, {id: out, direction: out}]
+    params:
+      team: tooling
+      label: MESSAGE LOG
+      stat: 4 partitions
+      layout: {col: 2, row: 3}
+      partitions: 4
+      rate_per_min: 3
+      retention_hours: 168
+      config: [[Record, "one JSON line per LLM call"], [Fields, "route, model, effort, tokens, cache, latency, reason codes"]]
+      card:
+        purpose: One append-only record per LLM call - the request-level trace responders read during an incident.
+        owner: tooling team
+        schedule: appended as calls happen
+        quirks: [A call that fails before it reaches a provider still writes a line.]
+
+  - id: trace-sink
+    kind: object_store
+    title: traces/
+    fidelity: simulated
+    ports: [{id: in, direction: in}, {id: out, direction: out}]
+    params:
+      team: tooling
+      label: OBJECT STORE · SINK
+      stat: hourly files, 7 days
+      layout: {col: 3, row: 3}
+      role: sink
+      source: route-events
+      files: hourly_parquet
+      config: [[Layout, "one file per hour"], [Read by, "tooling, SRE on-call"]]
+      card:
+        purpose: Writes route-events into one file per hour so an incident can be read back call by call.
+        owner: tooling team
+        schedule: a new file each hour
+
+  - id: cost-rollup
+    kind: table
+    title: cost.per_task
+    fidelity: simulated
+    ports: [{id: in, direction: in}, {id: out, direction: out}]
+    params:
+      team: finops
+      label: TABLE
+      stat: one partition per hour
+      layout: {col: 4, row: 3}
+      source: trace-sink
+      partitioned_by: hour
+      config: [[Grain, "task, hour"], [Columns, "calls, tokens, cache read and write, cost, latency"]]
+      card:
+        purpose: The hourly table of token and cost totals per task that FinOps and the dashboard query.
+        owner: finops, built with tooling
+        schedule: a new partition each hour
+        quirks: [The cost column is computed by the plugin from its own price table, not from the provider invoice.]
+
+  - id: finance-dashboard
+    kind: dashboard
+    title: FinOps cost dashboard
+    fidelity: simulated
+    ports: [{id: in, direction: in}]
+    params:
+      team: finops
+      label: DASHBOARD
+      stat: cost per task, cache-hit trend
+      layout: {col: 5, row: 3}
+      source: cost-rollup
+      metric: LLM calls
+      ratio_bp: 10000
+      config:
+        - [Panels, "cost per task, cache-hit ratio, budget burn"]
+        - [Alerting, "budget burn > 3x hourly baseline, cache-hit collapse"]
+      card:
+        purpose: What FinOps and the SRE on-call watch - cost per task, cache-hit trend and budget burn, drawn from the hourly rollup.
+        owner: finops
+        quirks: [It reads the plugin's own cost column, so a receipt that disagrees with the invoice shows up here as agreement.]
+connectors:
+  - {id: c-console-runtime, from: {component_id: engineer-console, port_id: out}, to: {component_id: pi-runtime, port_id: in}, kind: query, protocol: json_rpc}
+  - {id: c-runtime-plugin, from: {component_id: pi-runtime, port_id: out}, to: {component_id: route-plugin, port_id: in}, kind: query, protocol: json_rpc}
+  - {id: c-plugin-policy, from: {component_id: route-plugin, port_id: out}, to: {component_id: route-policy, port_id: in}, kind: query, protocol: file}
+  - {id: c-runtime-anthropic, from: {component_id: pi-runtime, port_id: out}, to: {component_id: provider-anthropic, port_id: in}, kind: query, protocol: rest}
+  - {id: c-runtime-openai, from: {component_id: pi-runtime, port_id: out}, to: {component_id: provider-openai, port_id: in}, kind: query, protocol: rest}
+  - {id: c-plugin-events, from: {component_id: route-plugin, port_id: out}, to: {component_id: route-events, port_id: in}, kind: stream, protocol: file}
+  - {id: c-events-sink, from: {component_id: route-events, port_id: out}, to: {component_id: trace-sink, port_id: in}, kind: stream, protocol: s3}
+  - {id: c-sink-table, from: {component_id: trace-sink, port_id: out}, to: {component_id: cost-rollup, port_id: in}, kind: batch, protocol: s3}
+  - {id: c-table-dash, from: {component_id: cost-rollup, port_id: out}, to: {component_id: finance-dashboard, port_id: in}, kind: query, protocol: sql}
+
+# ---------------------------------------------------------------------------------------------
+# Author's note, carried from the draft. Comments are not compiled, so nothing here reaches a
+# player and none of it changes the world hash.
+#
+# Section 6 of the draft — where this world simplifies reality:
+# - No gateway, no proxy, no request rewriting — so no cache-key control, no retries, no
+#   cross-provider normalization.
+# - Two providers, one region, no batch tier — batch discounts and long-context pricing are
+#   excluded even though Anthropic documents that multipliers stack with them.
+# - Prices frozen at 2026-12-08 and only for the models named above.
+# - Provider behavior comes from docs, not from traffic — no measured cache-hit distribution, so
+#   switch-cost estimates are analytic, not empirical.
+# - Pi behavior is not pinned to 1.8.0 — the extensions page read in Step 1 is current docs;
+#   anything version-specific is UNVERIFIED.
+# - Org is thin — one on-call rotation, no service ownership matrix, no change board, no
+#   compliance review.
+# - Harbor run is small and Saturday-only — one benchmark pass, not a production A/B.
+#
+# The trace stream is drawn as a message_log so the dashboard has a simulated path to read; the
+# real system appends JSONL files to a directory. That is a modelling choice, not a claim.
