@@ -1,0 +1,13 @@
+{
+  "name": "routed-harness",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --experimental-strip-types --test 'src/**/*.test.ts' 'tests/**/*.test.ts'",
+    "test:policy": "node --experimental-strip-types --test 'src/policy/**/*.test.ts'"
+  },
+  "dependencies": {
+    "yaml": "^2.6.0"
+  }
+}
