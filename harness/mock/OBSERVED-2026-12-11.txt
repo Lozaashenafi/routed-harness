@@ -1,0 +1,50 @@
+MOCK PROVIDER SWITCH TEST — observed 2026-12-11, container pi-dev, Pi 1.8.0
+Method: node harness/mock/server.mjs (local OpenAI-compatible endpoint on
+127.0.0.1:9931, logs the request's "model" field) + harness/mock/mock-extension.ts
+(two providers mocka/mockb, two virtual models mock/auto and mock/auto-same).
+Command (inside pi-dev):
+
+  pi --print --mode json --session-dir /tmp/mock-sessions \
+     -e /work/harness/mock/mock-extension.ts --model mock/<id> \
+     "Run the mock tool once."
+
+The mock returns a bash tool call on the first request and a final text on the
+request that follows the tool result, so one turn makes two model requests.
+
+CASE 1 — cross-provider (mock/auto): routes mocka/mock-small, then mockb/mock-large
+Router decisions (stderr):
+  [mock-router] auto reason=user -> mocka/mock-small
+  [mock-router] auto reason=continuation -> mockb/mock-large previous=mocka/mock-small
+
+Wire log (one line per HTTP request; "model" is the provider request field):
+  {"seq":1,"at":"2026-12-11T19:21:32.163Z","path":"/a/v1/chat/completions","model":"mock-small","stream":true,"message_roles":["system","user"],"saw_tool_result":false,"prior_tool_calls":[],"tools_offered":["read","bash","edit","write"]}
+  {"seq":2,"at":"2026-12-11T19:21:32.239Z","path":"/b/v1/chat/completions","model":"mock-large","stream":true,"message_roles":["system","user","assistant","tool"],"saw_tool_result":true,"prior_tool_calls":["bash"],"tools_offered":["read","bash","edit","write"]}
+
+CASE 2 — same provider (mock/auto-same): routes mocka/mock-small, then mocka/mock-large
+Router decisions (stderr):
+  [mock-router] auto-same reason=user -> mocka/mock-small
+  [mock-router] auto-same reason=continuation -> mocka/mock-large previous=mocka/mock-small
+
+Wire log:
+  {"seq":3,"at":"2026-12-11T19:21:33.499Z","path":"/a/v1/chat/completions","model":"mock-small","stream":true,"message_roles":["system","user"],"saw_tool_result":false,"prior_tool_calls":[],"tools_offered":["read","bash","edit","write"]}
+  {"seq":4,"at":"2026-12-11T19:21:33.580Z","path":"/a/v1/chat/completions","model":"mock-large","stream":true,"message_roles":["system","user","assistant","tool"],"saw_tool_result":true,"prior_tool_calls":["bash"],"tools_offered":["read","bash","edit","write"]}
+
+SESSION RECORD — what Pi persisted for the dispatched models (case 2 session file):
+  1 "provider":"mocka","model":"mock-large"
+  1 "provider":"mocka","model":"mock-small"
+
+RESULT
+- A model change made during a run DOES take effect at the next LLM call.
+- It holds across providers: request 2 went to a different host path (/b/) with
+  a different model string, in the same turn.
+- Both calls exited 0; no retry, no error, no extra request.
+- The persisted assistant messages name the dispatched physical model, so the
+  receipt can be built from the session/provider record rather than from the
+  router's intention.
+
+LIMITS OF THIS TEST
+- The mock is OpenAI-compatible for both providers. It proves Pi's dispatch and
+  routing, not each provider's real wire format or cache behaviour.
+- It used one turn and two requests. It does not prove behaviour across
+  compaction or retries (reason=retry/direct were not exercised).
+- Cost fields were zero in the mock, so nothing here is a cost measurement.

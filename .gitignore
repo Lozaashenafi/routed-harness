@@ -1,2 +1,8 @@
 .agents/mcp.json
 old-skills/
+
+# local mock-provider run output (never committed)
+harness/mock/out/
+harness/real-provider/out/
+.env
+.env.*

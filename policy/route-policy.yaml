@@ -1,0 +1,39 @@
+# Policy configuration for the routed-harness plugin.
+# Thresholds are PROPOSED (not agreed) — see POLICY.md and DESIGN.md §2.
+
+models:
+  strong: anthropic/claude-sonnet-5-5
+  cheap: google/gemini-3.1-flash-lite
+
+floors:
+  # Sonnet floor on touched paths (decided from tool_call events, never ticket text)
+  paths: [payments/, auth/]
+
+ceiling_usd: 2.00          # PROPOSED
+step_down_clean_turns: 2   # PROPOSED
+step_up_same_region_edits: 3  # PROPOSED
+latency_gate:              # PROPOSED, placeholder
+  p50_ms: 12000
+  p95_ms: 35000
+
+# Per-provider, per-operation price rows (USD per 1M tokens).
+# Source: docs/PI_API_1.8.0.md §9, prices read 2026-12-11.
+prices:
+  anthropic/claude-sonnet-5-5:
+    input: 2.00
+    cache_write_5m: 2.50
+    cache_write_1h: 10.00
+    cache_read: 0.10
+    output: 10.00
+  google/gemini-3.1-flash-lite:
+    input: 0.25
+    cache_write: 0.00        # implicit caching: no write premium
+    cache_read: 0.03
+    output: 1.50
+
+# Transition table (asymmetric). Keys: from -> to -> allowed reasons.
+transitions:
+  "google/gemini-3.1-flash-lite":
+    "anthropic/claude-sonnet-5-5": [user, continuation, retry, direct]
+  "anthropic/claude-sonnet-5-5":
+    "google/gemini-3.1-flash-lite": [user]
