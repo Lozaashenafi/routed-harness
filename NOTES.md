@@ -1,4 +1,0 @@
-- Pi 1.8.0 (npm i -g --ignore-scripts @earendil-works/pi-coding-agent@1.8.0), in container node:22-slim
-- Container: pi-dev (node:22-slim), project mounted at /work
-- Pi 1.8.0 (npm i -g --ignore-scripts @earendil-works/pi-coding-agent@1.8.0), in container node:22-slim
-- Container: pi-dev (node:22-slim), project mounted at /work
