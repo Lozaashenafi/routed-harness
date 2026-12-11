@@ -9,4 +9,7 @@ harness/real-provider/out/
 
 # dependencies
 node_modules/
+
+# backup of root-owned plugin dir (unreadable placeholder)
+plugin.bak/
 node_modules/
