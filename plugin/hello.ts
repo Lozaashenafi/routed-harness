@@ -4,9 +4,12 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { loadPolicy } from "../src/policy/loader.ts";
 import { evaluatePolicy } from "../src/policy/evaluator.ts";
 import { createEngine } from "../src/engines/registry.ts";
+import { estimateSwitchCost } from "../src/cost/estimator.ts";
 import type { Signals } from "../src/engines/types.ts";
 
 interface RouterState {
+  disabled: boolean;
+  pinnedModel: string | null;
   currentProvider: string | null;
   currentId: string | null;
   failedCommands: number;
@@ -25,6 +28,8 @@ interface RouterState {
 
 function defaultState(): RouterState {
   return {
+    disabled: false,
+    pinnedModel: null,
     currentProvider: null,
     currentId: null,
     failedCommands: 0,
@@ -147,6 +152,16 @@ export default function (pi: ExtensionAPI) {
 
       const rec = engine.recommend(signals, { strong, cheap });
 
+      const est = estimateSwitchCost({
+        policy,
+        currentModel: currentPolicyModel,
+        proposedModel: rec.model,
+        prefixTokens: 8000,
+        cachedTokens: state.cacheCold ? 0 : 4000,
+        outputTokens: 500,
+        cacheWarm: !state.cacheCold,
+      });
+
       const touchedPaths = state.sensitivePathsTouched ? ["payments/x"] : [];
       const decision = evaluatePolicy({
         policy,
@@ -176,6 +191,12 @@ export default function (pi: ExtensionAPI) {
         effort: thinkingLevel,
         appliedRules: decision.appliedRules,
         changed: decision.changed,
+        approved: decision.allowed,
+        estimatedStayCost: est.stay.cost,
+        estimatedSwitchCost: est.switch.cost,
+        estimatedDelta: est.delta,
+        cacheAssumption: est.cacheAssumption,
+        cacheWarm: est.cacheWarm,
         signals,
       };
       state.lastDecision = { model: finalModel, effort: thinkingLevel, ts: record.ts };
