@@ -58,6 +58,16 @@ export function validatePolicy(raw: unknown): PolicyConfig {
     if (!(k in raw)) errors.push(`missing required field: ${k}`);
   }
 
+  // engine (optional)
+  let engine: "rule" | "scorer" | undefined;
+  if (raw.engine !== undefined) {
+    if (raw.engine !== "rule" && raw.engine !== "scorer") {
+      errors.push("engine must be 'rule' or 'scorer'");
+    } else {
+      engine = raw.engine as "rule" | "scorer";
+    }
+  }
+
   // models
   let strong = "";
   let cheap = "";
@@ -170,6 +180,7 @@ export function validatePolicy(raw: unknown): PolicyConfig {
   }
 
   return {
+    engine,
     models: { strong, cheap },
     floors: { paths: floorPaths },
     ceiling_usd: ceiling as number,

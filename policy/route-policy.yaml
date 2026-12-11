@@ -1,6 +1,8 @@
 # Policy configuration for the routed-harness plugin.
 # Thresholds are PROPOSED (not agreed) — see POLICY.md and DESIGN.md §2.
 
+engine: rule
+
 models:
   strong: anthropic/claude-sonnet-5-5
   cheap: google/gemini-3.1-flash-lite

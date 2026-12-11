@@ -6,4 +6,7 @@ harness/mock/out/
 harness/real-provider/out/
 .env
 .env.*
+
+# dependencies
+node_modules/
 node_modules/

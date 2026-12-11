@@ -13,6 +13,7 @@ export interface PriceRow {
 }
 
 export interface PolicyConfig {
+  engine?: "rule" | "scorer";
   models: { strong: string; cheap: string };
   floors: { paths: string[] };
   ceiling_usd: number;
