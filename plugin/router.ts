@@ -23,6 +23,12 @@ interface RouterState {
   turnsElapsed: number;
   lastTurnFailed: boolean;
   cacheCold: boolean;
+  totalInput: number;
+  totalOutput: number;
+  totalCacheRead: number;
+  totalCacheWrite: number;
+  switchCount: number;
+  modelMix: Record<string, number>;
   lastDecision?: { model: string; effort: string; ts: string };
 }
 
@@ -43,6 +49,12 @@ function defaultState(): RouterState {
     turnsElapsed: 0,
     lastTurnFailed: false,
     cacheCold: false,
+    totalInput: 0,
+    totalOutput: 0,
+    totalCacheRead: 0,
+    totalCacheWrite: 0,
+    switchCount: 0,
+    modelMix: {},
   };
 }
 
@@ -60,6 +72,10 @@ export default function (pi: ExtensionAPI) {
   const tracePath = process.env.ROUTE_TRACE_PATH ?? join("traces", "decisions.jsonl");
 
   let state: RouterState = defaultState();
+  if (process.env.ROUTE_DISABLED === "1") {
+    state.disabled = true;
+    state.pinnedModel = policy.models.strong;
+  }
 
   function trace(obj: unknown) {
     try {
@@ -91,8 +107,13 @@ export default function (pi: ExtensionAPI) {
   pi.on("message_end", async (event: any) => {
     const msg = event?.message;
     if (msg?.role === "assistant" && msg?.usage) {
-      const cost = msg.usage?.cost?.total;
+      const u = msg.usage;
+      const cost = u?.cost?.total;
       if (typeof cost === "number") state.costSoFar += cost;
+      if (typeof u?.input === "number") state.totalInput += u.input;
+      if (typeof u?.output === "number") state.totalOutput += u.output;
+      if (typeof u?.cacheRead === "number") state.totalCacheRead += u.cacheRead;
+      if (typeof u?.cacheWrite === "number") state.totalCacheWrite += u.cacheWrite;
     }
   });
 
@@ -109,6 +130,16 @@ export default function (pi: ExtensionAPI) {
     route(request: any, ctx: any) {
       if (request?.state && typeof request.state === "object") {
         state = { ...defaultState(), ...request.state };
+      }
+
+      // Disabled: pin model, no routing.
+      if (state.disabled) {
+        const pinned = state.pinnedModel ?? policy.models.strong;
+        const [p, i] = splitModel(pinned);
+        const m = ctx.modelRegistry.find(p, i);
+        if (!m) throw new Error(`router: no model ${pinned}`);
+        state.modelMix[pinned] = (state.modelMix[pinned] ?? 0) + 1;
+        return { model: m, thinkingLevel: "medium" as any, state };
       }
 
       if (request?.reason === "user") {
@@ -189,6 +220,7 @@ export default function (pi: ExtensionAPI) {
         proposed: rec.model,
         final: finalModel,
         effort: thinkingLevel,
+        engineOutput: { model: rec.model, effort: rec.effort, reason: rec.reason, confidence: rec.confidence },
         appliedRules: decision.appliedRules,
         changed: decision.changed,
         approved: decision.allowed,
@@ -202,6 +234,8 @@ export default function (pi: ExtensionAPI) {
       state.lastDecision = { model: finalModel, effort: thinkingLevel, ts: record.ts };
       state.currentProvider = prov;
       state.currentId = id;
+      if (decision.changed) state.switchCount += 1;
+      state.modelMix[finalModel] = (state.modelMix[finalModel] ?? 0) + 1;
       trace(record);
 
       console.error(
@@ -210,5 +244,79 @@ export default function (pi: ExtensionAPI) {
 
       return { model, thinkingLevel: thinkingLevel as any, state };
     },
+  });
+
+  function say(ctx: any, text: string) {
+    if (ctx?.ui?.notify) ctx.ui.notify(text, "info");
+    else console.error(text);
+  }
+
+  pi.registerCommand("route", {
+    description: "Show routing status",
+    handler: async (_args: string, ctx: any) => {
+      const last = state.lastDecision;
+      const text = [
+        `engine=${engine.name}`,
+        `disabled=${state.disabled}`,
+        `current=${state.currentProvider ?? "?"}/${state.currentId ?? "?"}`,
+        `effort=${last?.effort ?? "?"}`,
+        `why=${last ? last.model : "n/a"}`,
+        `restrictions: floors=${policy.floors.paths.join(",")}; ceiling=$${policy.ceiling_usd}; transitions=asymmetric`,
+        `switch considered: ${last ? "yes" : "none yet"}`,
+      ].join("\n");
+      say(ctx, text);
+    },
+  });
+
+  pi.registerCommand("route-disable", {
+    description: "Disable automatic routing and pin current model",
+    handler: async (args: string, ctx: any) => {
+      state.disabled = true;
+      if (args && args.trim()) state.pinnedModel = args.trim();
+      else if (!state.pinnedModel) state.pinnedModel = (state.currentProvider && state.currentId)
+        ? `${state.currentProvider}/${state.currentId}` : policy.models.strong;
+      say(ctx, `routing disabled; pinned=${state.pinnedModel}`);
+    },
+  });
+
+  pi.registerCommand("route-enable", {
+    description: "Re-enable automatic routing",
+    handler: async (_args: string, ctx: any) => {
+      state.disabled = false;
+      state.pinnedModel = null;
+      say(ctx, "routing enabled");
+    },
+  });
+
+  pi.registerCommand("route-receipt", {
+    description: "Show end-of-task routing receipt",
+    handler: async (_args: string, ctx: any) => {
+      const cacheHitRate = state.totalInput + state.totalCacheRead > 0
+        ? state.totalCacheRead / (state.totalInput + state.totalCacheRead + state.totalCacheWrite)
+        : 0;
+      const text = [
+        `model mix: ${JSON.stringify(state.modelMix)}`,
+        `switches: ${state.switchCount}`,
+        `total cost (actual): $${state.costSoFar.toFixed(6)}`,
+        `input (uncached): ${state.totalInput}`,
+        `cache read: ${state.totalCacheRead}`,
+        `cache write: ${state.totalCacheWrite}`,
+        `output: ${state.totalOutput}`,
+        `cache hit rate: ${(cacheHitRate * 100).toFixed(1)}%`,
+      ].join("\n");
+      say(ctx, text);
+    },
+  });
+
+  pi.on("session_shutdown", async () => {
+    console.error("[router] receipt: " + JSON.stringify({
+      modelMix: state.modelMix,
+      switches: state.switchCount,
+      cost: state.costSoFar,
+      input: state.totalInput,
+      cacheRead: state.totalCacheRead,
+      cacheWrite: state.totalCacheWrite,
+      output: state.totalOutput,
+    }));
   });
 }

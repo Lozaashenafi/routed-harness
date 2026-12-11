@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import plugin from "../plugin/hello.ts";
+import plugin from "../plugin/router.ts";
 
 const TRACE_TMP = join(mkdtempSync(join(tmpdir(), "routed-")), "decisions.jsonl");
 process.env.ROUTE_TRACE_PATH = TRACE_TMP;
@@ -93,6 +93,18 @@ test("plugin route: denied routing keeps current model", () => {
   const r = v.route({ reason: "continuation", state: st, previous: { model: { provider: "google", id: "gemini-3.1-flash-lite" } } }, ctx);
   assert.equal(r.model.provider, "anthropic");
   assert.equal(r.model.id, "claude-sonnet-5-5");
+});
+
+test("plugin disable: env pins model", () => {
+  process.env.ROUTE_DISABLED = "1";
+  const { pi, getVirtual } = makePi();
+  plugin(pi);
+  const v = getVirtual();
+  const ctx = makeCtx();
+  const r = v.route({ reason: "user", state: null, previous: null }, ctx);
+  assert.equal(r.model.provider, "anthropic");
+  assert.equal(r.model.id, "claude-sonnet-5-5");
+  delete process.env.ROUTE_DISABLED;
 });
 
 test("plugin route: missing model throws", () => {

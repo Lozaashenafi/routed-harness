@@ -9,5 +9,5 @@
 - Latency thresholds are placeholders with no arithmetic behind them.
 - Cost ceiling ($2.00) is loose vs. the measured tuning task (~38x).
 - Policy thresholds are PROPOSED, not agreed.
-- Plugin source is still a placeholder (`plugin/hello.ts`); Stage 1 not started.
+- Plugin source implemented in `plugin/router.ts` (Stages 1–6).
 - No dotenv loader in the Pi bundle; `.env` must be exported manually.
