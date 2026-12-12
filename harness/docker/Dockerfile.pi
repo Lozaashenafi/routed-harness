@@ -1,0 +1,36 @@
+# Preinstalled Copperline Pi image.
+# Base: existing local node:22-slim (Node 22.x). We pin Node to 22.24.0 via n.
+FROM node:22-slim
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Tools needed for downloads.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Use the base image's npm to install the n version manager, then install Node 22.24.0.
+ENV N_PREFIX=/usr/local
+RUN npm install -g n@latest \
+    && n 22.24.0 \
+    && n use 22.24.0 \
+    && hash -r
+
+# Pin npm to 10.9.9 and install Pi 1.8.0.
+RUN npm install -g npm@10.9.9 \
+    && npm install -g --ignore-scripts @earendil-works/pi-coding-agent@1.8.0
+
+# Harbor's Pi agent sources ~/.nvm/nvm.sh and runs `pi --version`.
+# Provide a compatibility shim so Harbor works without nvm.
+RUN mkdir -p /root/.nvm \
+    && printf '%s\n' \
+       'export N_PREFIX="/usr/local"' \
+       'export PATH="/usr/local/bin:$PATH"' \
+       'nvm() { :; }' \
+       > /root/.nvm/nvm.sh
+
+# Verify at build time.
+RUN . /root/.nvm/nvm.sh \
+    && node --version \
+    && npm --version \
+    && pi --version

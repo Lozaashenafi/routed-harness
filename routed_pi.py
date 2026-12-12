@@ -136,6 +136,35 @@ class RoutedPi(Pi):
     """Pi subclass that uploads the Copperline router plugin and auto-loads it."""
 
     async def install(self, environment) -> None:
+        # Prefer the prebuilt Copperline image when it is mounted into the
+        # task container. This removes the network-dependent nvm/npm install
+        # that was failing during setup.
+        try:
+            probe = await self.exec_as_agent(
+                environment,
+                command=(
+                    "if [ -x /opt/copperline-pi/bin/pi ]; then echo PREBUILT_OK; "
+                    "else echo PREBUILT_NO; fi"
+                ),
+            )
+        except Exception:  # noqa: BLE001 - fall back to the normal install
+            probe = None
+        if probe is not None and "PREBUILT_OK" in (probe.stdout or ""):
+            await self.exec_as_agent(
+                environment,
+                command=(
+                    "mkdir -p /root/.nvm && "
+                    "cat > /root/.nvm/nvm.sh <<'EOF'\n"
+                    "export PATH=\"/opt/copperline-pi/bin:$PATH\"\n"
+                    "nvm() { :; }\n"
+                    "EOF\n"
+                    "chmod 755 /root/.nvm/nvm.sh && "
+                    ". /root/.nvm/nvm.sh && node --version && npm --version && pi --version"
+                ),
+            )
+            print("[routed_pi] using prebuilt Copperline Pi image")
+            return
+
         last_error = None
         for attempt in range(1, INSTALL_ATTEMPTS + 1):
             try:

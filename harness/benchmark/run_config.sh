@@ -95,4 +95,5 @@ harbor run \
   --skip-credential-checks \
   --env-file .env \
   --agent-setup-timeout-multiplier 4 \
+  --mounts '[{"type":"image","source":"copperline-pi:1.8.0","target":"/opt/copperline-pi","image":{"subpath":"usr/local"},"read_only":true}]' \
   -o "$OUT"
