@@ -1,0 +1,33 @@
+Inference credentials: 1 mappings across 1 trials
+pi / native default (1 trials): native authentication; base URL=unknown (configured/default); API format=Agent/SDK default (unknown)
+Skipping image OS validation for hb__3fd5007c6fd79058b8f2abb271bcb0f4: docker inspect returned 1
+Running command: set -euo pipefail; curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.2/install.sh | env -u NODE_VERSION bash && export NVM_DIR="$HOME/.nvm" && \. "$NVM_DIR/nvm.sh" || true && command -v nvm &>/dev/null || { echo 'Error: NVM failed to load' >&2; exit 1; } && nvm install 22 && nvm alias default 22 && npm -v && npm install -g --ignore-scripts @earendil-works/pi-coding-agent@1.8.0 && pi --version
+Command outputs captured
+Running command: python3 - <<'PY'
+import pathlib
+p = pathlib.Path('/tmp/copperline/plugin/router.ts')
+s = p.read_text()
+s = s.replace('process.env.ROUTE_POLICY_PATH ?? "policy/route-policy.yaml"', 'process.env.ROUTE_POLICY_PATH ?? "/tmp/copperline/policy/route-policy.yaml"')
+s = s.replace('process.env.ROUTE_TRACE_PATH ?? join("traces", "decisions.jsonl")', 'process.env.ROUTE_TRACE_PATH ?? "/tmp/copperline/traces/decisions.jsonl"')
+p.write_text(s)
+PY
+
+Command outputs captured
+Running command: mkdir -p /root/.pi/agent/extensions /tmp/harbor-pi-agent/extensions 2>/dev/null; ln -sf /tmp/copperline/plugin/router.ts /root/.pi/agent/extensions/copperline.ts; ln -sf /tmp/copperline/plugin/router.ts /tmp/harbor-pi-agent/extensions/copperline.ts
+Command outputs captured
+Running command: if [ -n "${ANTHROPIC_API_KEY:-}" ]; then echo ANTHROPIC_KEY_PRESENT; else echo ANTHROPIC_KEY_MISSING; fi; if [ -n "${GEMINI_API_KEY:-}" ]; then echo GEMINI_KEY_PRESENT; else echo GEMINI_KEY_MISSING; fi
+Command outputs captured
+Running command: pi_instruction_175764aba9d441328ccdb1ad7127cbbf="$PI_INSTRUCTION_175764ABA9D441328CCDB1AD7127CBBF"; unset PI_INSTRUCTION_175764ABA9D441328CCDB1AD7127CBBF; . ~/.nvm/nvm.sh; mkdir -p /logs/agent/pi/sessions && { status=$(exec 3>&1; { printf "%s" "$pi_instruction_175764aba9d441328ccdb1ad7127cbbf" | pi --print --mode json --session-dir /logs/agent/pi/sessions --model routed/auto 3>&- 2>&1; echo "$?" >&3; } | node -e 'const fs = require("node:fs");
+const lines = require("node:readline").createInterface({
+    input: process.stdin, crlfDelay: Infinity,
+});
+lines.on("line", line => {
+    let type;
+    try { type = JSON.parse(line)?.type; } catch { /* plain-text diagnostic */ }
+    if (type !== "message_update" && type !== "tool_execution_update") {
+        fs.writeFileSync(1, line + "\n");
+    }
+});' 3>&- > /logs/agent/pi.txt) || status=$?; if [ "$status" != 0 ]; then tail -c 8192 /logs/agent/pi.txt >&2; exit "${status:-1}"; fi; }
+Command outputs captured
+Wrote Pi trajectory to jobs/smoke-routed/2026-12-12__15-05-30/a2aproject__a2a-python-472__3PCsD79/agent/trajectory.json
+Collecting main service artifacts

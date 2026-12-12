@@ -1,0 +1,283 @@
+{
+  "schema_version": "ATIF-v1.7",
+  "session_id": "01a26a28-be65-7659-bed1-0f7a5891ded1",
+  "agent": {
+    "name": "pi",
+    "version": "1.8.0",
+    "model_name": "routed/auto"
+  },
+  "steps": [
+    {
+      "step_id": 1,
+      "timestamp": "2026-12-12T12:09:48.016Z",
+      "source": "user",
+      "message": "[Bug]: Task state is not persisted to TaskStore after client disconnect\n### What happened?\n\nWhen the client-side connection is terminated, the `EventConsumer` stops processing. As a result, any changes to the task state after the disconnection are not persisted to the `TaskStore`. The task itself continues running in the background, but its updated state is no longer reflected in the `TaskStore`.\n\nThis issue was previously reported in [this comment](https://github.com/a2aproject/a2a-python/issues/296#issuecomment-3243967253), but the parent issue was closed following a pull request merge.\n\n## Steps to Reproduce\n\nTo reproduce the issue, edit `a2a-samples/samples/python/agents/helloworld` as follows:\n\nUpdate a2a-sdk to the latest commit of main branch (8c59545fc1e62faec7e81b4ead015a510765d701)\n\nImplement `HelloWorldAgentExecuter.execute`:\n\n```python\nfrom a2a.server.tasks import TaskUpdater\nfrom a2a.utils import new_task\n\ntask = new_task(context.message)\nupdater = TaskUpdater(event_queue, task.id, task.context_id)\nawait updater.start_work()\nawait asyncio.sleep(5)\nresult = await self.agent.invoke()\nawait updater.complete(new_agent_text_message(result))\n```\n\nAdd the following logger setup in `__main__.py`:\n\n```python\ntask_store_logger = logging.getLogger('a2a.server.tasks.inmemory_task_store')\ntask_store_logger.setLevel(logging.DEBUG)\ntask_store_logger.addHandler(logging.StreamHandler(sys.stdout))\n```\n\n## Normal case\n\nSend a request using the following curl command:\n\n```\ncurl -X POST \\\n    -i -s \\\n    --header \"Content-Type: application/json\" \\\n    --data \"{\\\"jsonrpc\\\":\\\"2.0\\\",\\\"id\\\":1,\\\"method\\\":\\\"message/stream\\\",\\\"params\\\":{\\\"message\\\":{\\\"role\\\":\\\"user\\\",\\\"parts\\\":[{\\\"kind\\\":\\\"text\\\",\\\"text\\\":\\\"\u30c6\u30b9\u30c8\u30e1\u30c3\u30bb\u30fc\u30b8\\\"}],\\\"messageId\\\":\\\"some-id\\\"}}}\" \\\n    http://localhost:9999/\n```\n\nA normal run (without disconnection) produces logs like:\n\n```\nAttempting to get task with id: 42b2b321-37d9-4764-921c-2d2d0237be78\nTask 42b2b321-37d9-4764-921c-2d2d0237be78 not found in store.\nTask 42b2b321-37d9-4764-921c-2d2d0237be78 saved successfully.\nTask 42b2b321-37d9-4764-921c-2d2d0237be78 saved successfully.\nTask 42b2b321-37d9-4764-921c-2d2d0237be78 saved successfully.\n```\n\n## Problematic case\n\nSend the same request but cancel it by pressing `Ctrl + C`.\n\nIn this case, the last \u201csaved successfully\u201d log line is missing:\n\n```\nAttempting to get task with id: 42b2b321-37d9-4764-921c-2d2d0237be78\nTask 42b2b321-37d9-4764-921c-2d2d0237be78 not found in store.\nTask 42b2b321-37d9-4764-921c-2d2d0237be78 saved successfully.\nTask 42b2b321-37d9-4764-921c-2d2d0237be78 saved successfully.\n```\n\nThis shows that the call to `updater.complete` was not persisted.\n\n**Summary of the issue:**\n\nWhen the client disconnects, the `EventConsumer` stops, and subsequent state updates are no longer persisted by the `TaskManager`. This causes the actual progress of the task and the persisted state to diverge after a disconnect.\n\n### Relevant log output\n\n```shell\n\n```\n\n### Code of Conduct\n\n- [x] I agree to follow this project's Code of Conduct",
+      "extra": {
+        "pi_event_id": "43bc1064",
+        "pi_parent_id": "188c0114"
+      }
+    },
+    {
+      "step_id": 2,
+      "timestamp": "2026-12-12T12:09:51.316Z",
+      "source": "agent",
+      "model_name": "routed/auto",
+      "message": "",
+      "tool_calls": [
+        {
+          "tool_call_id": "toolu_01QKh9U5uudR8UubcQnLrjws",
+          "function_name": "bash",
+          "arguments": {
+            "command": "cd / && d=$(find / -name default_request_handler.py -path \"*a2a/server*\" 2>/dev/null | head -1); echo $d; grep -n \"consume\\|async def\\|_cleanup\\|producer\" $d | head -80",
+            "timeout": 30
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "toolu_01QKh9U5uudR8UubcQnLrjws",
+            "content": "/testbed/src/a2a/server/request_handlers/default_request_handler.py\n110:    async def on_get_task(\n141:    async def on_cancel_task(\n183:        if producer_task := self._running_agents.get(task.id):\n184:            producer_task.cancel()\n186:        consumer = EventConsumer(queue)\n187:        result = await result_aggregator.consume_all(consumer)\n204:    async def _run_event_stream(\n216:    async def _setup_message_execution(\n224:            A tuple of (task_manager, task_id, queue, result_aggregator, producer_task)\n278:        producer_task = asyncio.create_task(\n281:        await self._register_producer(task_id, producer_task)\n283:        return task_manager, task_id, queue, result_aggregator, producer_task\n297:    async def _send_push_notification_if_needed(\n306:    async def on_message_send(\n321:            producer_task,\n324:        consumer = EventConsumer(queue)\n325:        producer_task.add_done_callback(consumer.agent_task_callback)\n334:            async def push_notification_callback() -> None:\n342:            ) = await result_aggregator.consume_and_break_on_interrupt(\n343:                consumer,\n354:                    self._cleanup_producer(producer_task, task_id)\n356:                cleanup_task.set_name(f'cleanup_producer:{task_id}')\n359:                await self._cleanup_producer(producer_task, task_id)\n371:    async def on_message_send_stream(\n386:            producer_task,\n390:            consumer = EventConsumer(queue)\n391:            producer_task.add_done_callback(consumer.agent_task_callback)\n392:            async for event in result_aggregator.consume_and_emit(consumer):\n402:                self._cleanup_producer(producer_task, task_id)\n404:            cleanup_task.set_name(f'cleanup_producer:{task_id}')\n407:    async def _register_producer(\n408:        self, task_id: str, producer_task: asyncio.Task\n412:            self._running_agents[task_id] = producer_task\n437:    async def _cleanup_producer(\n439:        producer_task: asyncio.Task,\n443:        await producer_task\n448:    async def on_set_task_push_notification_config(\n471:    async def on_get_task_push_notification_config(\n502:    async def on_resubscribe_to_task(\n537:        consumer = EventConsumer(queue)\n538:        async for event in result_aggregator.consume_and_emit(consumer):\n541:    async def on_list_task_push_notification_config(\n568:    async def on_delete_task_push_notification_config(",
+            "extra": {
+              "tool_name": "bash",
+              "is_error": false
+            }
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 3610,
+        "completion_tokens": 146,
+        "cached_tokens": 0,
+        "cost_usd": 0.010483000000000001,
+        "extra": {
+          "cache_write_tokens": 3606,
+          "reasoning_tokens": 0,
+          "pi_total_tokens": 3756
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "5c2b3cb9",
+        "pi_parent_id": "36b9f344",
+        "provider": "anthropic",
+        "api": "anthropic-messages",
+        "response_id": "msg_011ChwomuXy8WGEFE1Yn4zYJ",
+        "response_model": null,
+        "stop_reason": "toolUse",
+        "raw_stop_reason": "tool_use"
+      }
+    },
+    {
+      "step_id": 3,
+      "timestamp": "2026-12-12T12:09:55.039Z",
+      "source": "agent",
+      "model_name": "routed/auto",
+      "message": "",
+      "tool_calls": [
+        {
+          "tool_call_id": "toolu_01Dtsocb23M71w1Jefo2rbBu",
+          "function_name": "bash",
+          "arguments": {
+            "command": "cd /testbed/src/a2a/server; sed -n 365,410p request_handlers/default_request_handler.py; grep -n \"async def\\|def \" tasks/result_aggregator.py",
+            "timeout": 30
+          }
+        },
+        {
+          "tool_call_id": "toolu_01Mpysk9CtZV89EWDZMeWrVs",
+          "function_name": "bash",
+          "arguments": {
+            "command": "cd /testbed/src/a2a/server; sed -n 85,200p tasks/result_aggregator.py",
+            "timeout": 30
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "toolu_01Dtsocb23M71w1Jefo2rbBu",
+            "content": "self._validate_task_id_match(task_id, result.id)\n\n        await self._send_push_notification_if_needed(task_id, result_aggregator)\n\n        return result\n\n    async def on_message_send_stream(\n        self,\n        params: MessageSendParams,\n        context: ServerCallContext | None = None,\n    ) -> AsyncGenerator[Event]:\n        \"\"\"Default handler for 'message/stream' (streaming).\n\n        Starts the agent execution and yields events as they are produced\n        by the agent.\n        \"\"\"\n        (\n            task_manager,\n            task_id,\n            queue,\n            result_aggregator,\n            producer_task,\n        ) = await self._setup_message_execution(params, context)\n\n        try:\n            consumer = EventConsumer(queue)\n            producer_task.add_done_callback(consumer.agent_task_callback)\n            async for event in result_aggregator.consume_and_emit(consumer):\n                if isinstance(event, Task):\n                    self._validate_task_id_match(task_id, event.id)\n\n                await self._send_push_notification_if_needed(\n                    task_id, result_aggregator\n                )\n                yield event\n        finally:\n            cleanup_task = asyncio.create_task(\n                self._cleanup_producer(producer_task, task_id)\n            )\n            cleanup_task.set_name(f'cleanup_producer:{task_id}')\n            self._track_background_task(cleanup_task)\n\n    async def _register_producer(\n        self, task_id: str, producer_task: asyncio.Task\n    ) -> None:\n        \"\"\"Registers the agent execution task with the handler.\"\"\"\n27:    def __init__(\n41:    async def current_result(self) -> Task | Message | None:\n54:    async def consume_and_emit(\n73:    async def consume_all(\n97:    async def consume_and_break_on_interrupt(\n169:    async def _continue_consuming(",
+            "extra": {
+              "tool_name": "bash",
+              "is_error": false
+            }
+          },
+          {
+            "source_call_id": "toolu_01Mpysk9CtZV89EWDZMeWrVs",
+            "content": "Returns `None` if the stream ends without producing a final result.\n\n        Raises:\n            BaseException: If the `EventConsumer` raises an exception during consumption.\n        \"\"\"\n        async for event in consumer.consume_all():\n            if isinstance(event, Message):\n                self._message = event\n                return event\n            await self.task_manager.process(event)\n        return await self.task_manager.get_task()\n\n    async def consume_and_break_on_interrupt(\n        self,\n        consumer: EventConsumer,\n        blocking: bool = True,\n        event_callback: Callable[[], Awaitable[None]] | None = None,\n    ) -> tuple[Task | Message | None, bool]:\n        \"\"\"Processes the event stream until completion or an interruptable state is encountered.\n\n        If `blocking` is False, it returns after the first event that creates a Task or Message.\n        If `blocking` is True, it waits for completion unless an `auth_required`\n        state is encountered, which is always an interruption.\n        If interrupted, consumption continues in a background task.\n\n        Args:\n            consumer: The `EventConsumer` to read events from.\n            blocking: If `False`, the method returns as soon as a task/message\n                      is available. If `True`, it waits for a terminal state.\n            event_callback: Optional async callback function to be called after each event\n                           is processed in the background continuation.\n                           Mainly used for push notifications currently.\n\n        Returns:\n            A tuple containing:\n            - The current aggregated result (`Task` or `Message`) at the point of completion or interruption.\n            - A boolean indicating whether the consumption was interrupted (`True`) or completed naturally (`False`).\n\n        Raises:\n            BaseException: If the `EventConsumer` raises an exception during consumption.\n        \"\"\"\n        event_stream = consumer.consume_all()\n        interrupted = False\n        async for event in event_stream:\n            if isinstance(event, Message):\n                self._message = event\n                return event, False\n            await self.task_manager.process(event)\n\n            should_interrupt = False\n            is_auth_required = (\n                isinstance(event, Task | TaskStatusUpdateEvent)\n                and event.status.state == TaskState.auth_required\n            )\n\n            # Always interrupt on auth_required, as it needs external action.\n            if is_auth_required:\n                # auth-required is a special state: the message should be\n                # escalated back to the caller, but the agent is expected to\n                # continue producing events once the authorization is received\n                # out-of-band. This is in contrast to input-required, where a\n                # new request is expected in order for the agent to make progress,\n                # so the agent should exit.\n                logger.debug(\n                    'Encountered an auth-required task: breaking synchronous message/send flow.'\n                )\n                should_interrupt = True\n            # For non-blocking calls, interrupt as soon as a task is available.\n            elif not blocking:\n                logger.debug(\n                    'Non-blocking call: returning task after first event.'\n                )\n                should_interrupt = True\n\n            if should_interrupt:\n                # Continue consuming the rest of the events in the background.\n                # TODO: We should track all outstanding tasks to ensure they eventually complete.\n                asyncio.create_task(  # noqa: RUF006\n                    self._continue_consuming(event_stream, event_callback)\n                )\n                interrupted = True\n                break\n        return await self.task_manager.get_task(), interrupted\n\n    async def _continue_consuming(\n        self,\n        event_stream: AsyncIterator[Event],\n        event_callback: Callable[[], Awaitable[None]] | None = None,\n    ) -> None:\n        \"\"\"Continues processing an event stream in a background task.\n\n        Used after an interruptable state (like auth_required) is encountered\n        in the synchronous consumption flow.\n\n        Args:\n            event_stream: The remaining `AsyncIterator` of events from the consumer.\n            event_callback: Optional async callback function to be called after each event is processed.\n        \"\"\"\n        async for event in event_stream:\n            await self.task_manager.process(event)\n            if event_callback:\n                await event_callback()",
+            "extra": {
+              "tool_name": "bash",
+              "is_error": false
+            }
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 4630,
+        "completion_tokens": 231,
+        "cached_tokens": 3606,
+        "cost_usd": 0.0052296,
+        "extra": {
+          "cache_write_tokens": 1022,
+          "reasoning_tokens": 0,
+          "pi_total_tokens": 4861
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "f8648630",
+        "pi_parent_id": "f74a63ec",
+        "provider": "anthropic",
+        "api": "anthropic-messages",
+        "response_id": "msg_011ChwonDE5oyy7UUqmJoYJL",
+        "response_model": null,
+        "stop_reason": "toolUse",
+        "raw_stop_reason": "tool_use"
+      }
+    },
+    {
+      "step_id": 4,
+      "timestamp": "2026-12-12T12:09:56.603Z",
+      "source": "agent",
+      "model_name": "routed/auto",
+      "message": "",
+      "tool_calls": [
+        {
+          "tool_call_id": "toolu_01TfCjVmUzD2CsY1giTwLrhz",
+          "function_name": "bash",
+          "arguments": {
+            "command": "cd /testbed/src/a2a/server; sed -n 50,72p tasks/result_aggregator.py",
+            "timeout": 30
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "toolu_01TfCjVmUzD2CsY1giTwLrhz",
+            "content": "if self._message:\n            return self._message\n        return await self.task_manager.get_task()\n\n    async def consume_and_emit(\n        self, consumer: EventConsumer\n    ) -> AsyncGenerator[Event]:\n        \"\"\"Processes the event stream from the consumer, updates the task state, and re-emits the same events.\n\n        Useful for streaming scenarios where the server needs to observe and\n        process events (e.g., save task state, send push notifications) while\n        forwarding them to the client.\n\n        Args:\n            consumer: The `EventConsumer` to read events from.\n\n        Yields:\n            The `Event` objects consumed from the `EventConsumer`.\n        \"\"\"\n        async for event in consumer.consume_all():\n            await self.task_manager.process(event)\n            yield event",
+            "extra": {
+              "tool_name": "bash",
+              "is_error": false
+            }
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 6854,
+        "completion_tokens": 104,
+        "cached_tokens": 4628,
+        "cost_usd": 0.0070668,
+        "extra": {
+          "cache_write_tokens": 2224,
+          "reasoning_tokens": 0,
+          "pi_total_tokens": 6958
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "a2bf0b49",
+        "pi_parent_id": "427fbd37",
+        "provider": "anthropic",
+        "api": "anthropic-messages",
+        "response_id": "msg_011ChwonQ5SfZ7rwZEkvxTt8",
+        "response_model": null,
+        "stop_reason": "toolUse",
+        "raw_stop_reason": "tool_use"
+      }
+    },
+    {
+      "step_id": 5,
+      "timestamp": "2026-12-12T12:10:05.790Z",
+      "source": "agent",
+      "model_name": "routed/auto",
+      "message": "",
+      "reasoning_content": "I'm looking at why the client disconnect closes the generator early, and considering moving the remaining event consumption into a background task when the handler exits without finishing. The harder part is that closing an async generator can't simply be resumed, so I'm weighing whether to consume the rest through the aggregator instead.\n\nI'm checking whether the consumer's inner generator can be reused after being closed, and whether recreating it with a fresh consume_all call would pick up the queue where it left off.",
+      "tool_calls": [
+        {
+          "tool_call_id": "toolu_01LdqLqZSjhqniXD8jTtwDSC",
+          "function_name": "bash",
+          "arguments": {
+            "command": "cd /testbed/src/a2a/server/request_handlers && python - <<'E'\np='default_request_handler.py'\ns=open(p).read()\ns=s.replace(\"\"\"        try:\n            consumer = EventConsumer(queue)\n            producer_task.add_done_callback(consumer.agent_task_callback)\n            async for event in result_aggregator.consume_and_emit(consumer):\n                if isinstance(event, Task):\n                    self._validate_task_id_match(task_id, event.id)\n\n                await self._send_push_notification_if_needed(\n                    task_id, result_aggregator\n                )\n                yield event\n        finally:\n\"\"\",\"\"\"        consumer = EventConsumer(queue)\n        completed = False\n        try:\n            producer_task.add_done_callback(consumer.agent_task_callback)\n            async for event in result_aggregator.consume_and_emit(consumer):\n                if isinstance(event, Task):\n                    self._validate_task_id_match(task_id, event.id)\n\n                await self._send_push_notification_if_needed(\n                    task_id, result_aggregator\n                )\n                yield event\n            completed = True\n        finally:\n            if not completed:\n                # Client disconnected: keep consuming so state is persisted.\n                async def _continue() -> None:\n                    try:\n                        async for _ in consumer.consume_all():\n                            pass\n                    except Exception:\n                        logger.exception('Background consume failed')\n\n                async def _persist() -> None:\n                    try:\n                        async for event in consumer.consume_all():\n                            await result_aggregator.task_manager.process(event)\n                            await self._send_push_notification_if_needed(\n                                task_id, result_aggregator\n                            )\n                    except Exception:\n                        logger.exception('Background consume failed')\n\n                bg = asyncio.create_task(_persist())\n                bg.set_name(f'continue_consuming:{task_id}')\n                self._track_background_task(bg)\n\"\"\",1)\n# drop unused helper\ni=s.index(\"                async def _continue()\")\nj=s.index(\"                async def _persist()\")\ns=s[:i]+s[j:]\nopen(p,'w').write(s)\nE\ngrep -n \"^logger\" default_request_handler.py; cd /testbed && python -m pytest tests/server -q 2>&1|tail -4",
+            "timeout": 120
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "toolu_01LdqLqZSjhqniXD8jTtwDSC",
+            "content": "50:logger = logging.getLogger(__name__)\n/opt/conda/bin/python: No module named pytest",
+            "extra": {
+              "tool_name": "bash",
+              "is_error": false
+            }
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 7211,
+        "completion_tokens": 1082,
+        "cached_tokens": 6852,
+        "cost_usd": 0.0124017,
+        "extra": {
+          "cache_write_tokens": 357,
+          "reasoning_tokens": 265,
+          "pi_total_tokens": 8293
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "d241189b",
+        "pi_parent_id": "8a48d459",
+        "provider": "anthropic",
+        "api": "anthropic-messages",
+        "response_id": "msg_011ChwonWYPPHExT3TDJECCQ",
+        "response_model": null,
+        "stop_reason": "toolUse",
+        "raw_stop_reason": "tool_use"
+      }
+    },
+    {
+      "step_id": 6,
+      "timestamp": "2026-12-12T12:10:09.223Z",
+      "source": "agent",
+      "model_name": "routed/auto",
+      "message": "I fixed this in `src/a2a/server/request_handlers/default_request_handler.py`, but I haven't run any tests. `pytest` isn't installed here, and I didn't reproduce the bug with the helloworld sample.\n\n**Change:** `on_message_send_stream` now notices when the stream ends early, for example because the client disconnected. In that case it starts a background task that keeps reading from the same `EventConsumer`. The task passes each remaining event to `task_manager.process`, so the final `updater.complete` state reaches the `TaskStore`. It also sends push notifications for those events, as the normal path does. The task is registered with `_track_background_task`.\n\n**Not handled:** `on_message_send` (non-streaming) is unchanged. I didn't check how it behaves on disconnect.",
+      "metrics": {
+        "prompt_tokens": 8335,
+        "completion_tokens": 260,
+        "cached_tokens": 7209,
+        "cost_usd": 0.0061349,
+        "extra": {
+          "cache_write_tokens": 1124,
+          "reasoning_tokens": 0,
+          "pi_total_tokens": 8595
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "36642c17",
+        "pi_parent_id": "2cd76cba",
+        "provider": "anthropic",
+        "api": "anthropic-messages",
+        "response_id": "msg_011ChwooCnaHGdSUY9j5HpgW",
+        "response_model": null,
+        "stop_reason": "stop",
+        "raw_stop_reason": "end_turn"
+      }
+    }
+  ],
+  "final_metrics": {
+    "total_prompt_tokens": 30640,
+    "total_completion_tokens": 1823,
+    "total_cached_tokens": 22295,
+    "total_cost_usd": 0.041316,
+    "total_steps": 6,
+    "extra": {
+      "cache_write_tokens": 8333,
+      "reasoning_tokens": 265,
+      "pi_total_tokens": 32463
+    }
+  }
+}

@@ -1,0 +1,99 @@
+Harbor routed model smoke test — OBSERVED 2026-12-12
+====================================================
+
+Goal: one complete routed model call through Harbor, on a non-held-out task.
+
+Result: SUCCESS. The router loaded, route() fired, Pi called the selected
+physical model, the provider returned a response, and Harbor recorded real
+token usage and cost.
+
+Task (not held out, tuning task, NOT a benchmark result):
+  swe-rebench/a2aproject__a2a-python-472
+
+Command (keys came from .env and are not printed here):
+  set -a; . ./.env; set +a
+  PYTHONPATH=<repo>:<harbor site-packages> COPPERLINE_REPO_ROOT=<repo>
+  harbor run -d swe-rebench/swe-rebench-leaderboard \
+    -t swe-rebench/a2aproject__a2a-python-472 \
+    -a routed_pi:RoutedPi -m routed/auto \
+    --ak version=1.8.0 --skip-credential-checks \
+    --ae ANTHROPIC_API_KEY="$ANTHROPIC_API_KEY" \
+    --ae GEMINI_API_KEY="$GEMINI_API_KEY" \
+    --agent-setup-timeout-multiplier 4 \
+    -o jobs/smoke-routed
+
+Versions: Harbor 0.28.0, Pi 1.8.0 (agent_info.version), Node v22.24.0.
+
+Run dir: jobs/smoke-routed/2026-12-12__15-05-30/
+Trial:   jobs/smoke-routed/2026-12-12__15-05-30/a2aproject__a2a-python-472__3PCsD79/
+
+Sequence observed
+-----------------
+1. Agent setup ran the pinned install and finished without a network error
+   (agent_setup 12:07:59 -> 12:09:41).
+2. Plugin loaded inside the task container, stdout of the Pi process:
+
+   [router] loaded engine=rule policy=/tmp/copperline/policy/route-policy.yaml
+   [router] env anthropic=true gemini=true
+
+3. route() fired on every turn: five decisions in agent/decisions.jsonl, all
+   with proposed=google/gemini-3.1-flash-lite, final=anthropic/claude-sonnet-5-5,
+   effort=low, rules=step_down_not_earned:
+
+   12:09:48 reason=user
+   12:09:52 reason=continuation
+   12:09:55 reason=continuation
+   12:09:56 reason=continuation
+   12:10:06 reason=continuation
+
+   No switch happened: the step-down rule was not earned, so the run proves
+   dispatch and real provider calls, not a physical model switch.
+
+4. Pi called Anthropic and got real responses (agent/pi.txt, turn_end events):
+
+   "api":"anthropic-messages","provider":"anthropic","model":"claude-sonnet-5-5"
+   "responseId":"msg_011ChwonQ5SfZ7rwZEkvxTt8"
+   "stopReason":"tool_use"
+   usage: {"input":2,"output":104,"cacheRead":4628,"cacheWrite":2224,"cost":{...}}
+   "responseId":"msg_011ChwooCnaHGdSUY9j5HpgW"
+   "stopReason":"end_turn"
+
+5. Session receipt at shutdown (agent/pi.txt):
+
+   [router] receipt: {"modelMix":{"anthropic/claude-sonnet-5-5":5},"switches":0,
+   "cost":0.041316,"input":12,"cacheRead":22295,"cacheWrite":8333,"output":1823}
+
+6. Harbor trial result (agent_result, from the provider):
+
+   n_input_tokens  : 30640
+   n_cache_tokens  : 22295
+   n_output_tokens : 1823
+   cost_usd        : 0.041316
+   exception_info  : null
+
+   The router receipt cost and the Harbor cost agree to 6 decimals.
+
+Trace file
+----------
+The trial wrote the trace inside the container and downloaded it:
+
+  .../agent/decisions.jsonl   (9 lines)
+
+5 of those lines are from an earlier local run (their ts is 11:09 UTC).
+The lines from this trial are the ones with ts 12:09-12:10 UTC.
+
+Task outcome
+------------
+verifier reward = 0.0. The agent did not solve the task. This run tests the
+routing path only; it is not a benchmark result.
+
+Failure notes from this session (fixed, kept for the record)
+------------------------------------------------------------
+- jobs/smoke-routed/2026-12-12__14-59-33: plugin load failed with
+  "Cannot find module 'yaml'" because the upload step excluded node_modules.
+  Classified as an injection bug (ours), not a router bug. Fixed by uploading
+  node_modules, which holds the `yaml` package the policy loader imports.
+- jobs/smoke-routed/2026-12-12__13-49-17: NetworkConnectionError during the
+  Node 22 download inside the container. Classified as infrastructure failure.
+  Mitigated by bounded install retries (3 attempts, 20 s apart) and a setup
+  timeout multiplier of 4 (360 s base -> 1440 s).

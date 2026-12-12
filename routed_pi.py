@@ -1,11 +1,46 @@
+import asyncio
 import os
+import shutil
+import tempfile
 from pathlib import Path
 
+from harbor.agents.installed.base import NetworkConnectionError
 from harbor.agents.installed.pi import Pi
+
+# The Pi install downloads Node 22 from nodejs.org inside the task container.
+# Those downloads sometimes reset mid-transfer. Retry the install a few times
+# so a flaky link does not end the trial.
+INSTALL_ATTEMPTS = 3
+INSTALL_RETRY_SLEEP_SEC = 20
+
+# Never upload secrets or heavy build output into the task container.
+# node_modules stays: the policy loader imports the `yaml` package at load time.
+UPLOAD_EXCLUDE = shutil.ignore_patterns(
+    ".env",
+    ".git",
+    "jobs",
+    "runs",
+    "__pycache__",
+    ".venv",
+)
 
 
 class RoutedPi(Pi):
     """Pi subclass that uploads the Copperline router plugin and auto-loads it."""
+
+    async def install(self, environment) -> None:
+        last_error = None
+        for attempt in range(1, INSTALL_ATTEMPTS + 1):
+            try:
+                await super().install(environment)
+                return
+            except NetworkConnectionError as exc:
+                last_error = exc
+                if attempt == INSTALL_ATTEMPTS:
+                    raise
+                await asyncio.sleep(INSTALL_RETRY_SLEEP_SEC)
+        if last_error is not None:
+            raise last_error
 
     async def run(self, instruction, environment, context):
         repo_root = os.environ.get("COPPERLINE_REPO_ROOT")
@@ -13,7 +48,10 @@ class RoutedPi(Pi):
             raise RuntimeError("COPPERLINE_REPO_ROOT must point to the repo")
         repo_root = str(Path(repo_root).resolve())
 
-        await environment.upload_dir(repo_root, "/tmp/copperline")
+        with tempfile.TemporaryDirectory(prefix="copperline-upload-") as staging:
+            staged = Path(staging) / "copperline"
+            shutil.copytree(repo_root, staged, ignore=UPLOAD_EXCLUDE)
+            await environment.upload_dir(staged, "/tmp/copperline")
 
         patch_script = '''python3 - <<'PY'
 import pathlib

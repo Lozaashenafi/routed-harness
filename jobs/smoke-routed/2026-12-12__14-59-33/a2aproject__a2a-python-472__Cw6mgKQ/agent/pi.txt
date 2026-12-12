@@ -1,0 +1,5 @@
+Error: Failed to load extension "/root/.pi/agent/extensions/copperline.ts": Failed to load extension: Cannot find module 'yaml'
+Require stack:
+- /tmp/copperline/src/policy/loader.ts
+Error: Model "routed/auto" not found. Use --list-models to see available models.
+Hint: Start without extensions using "pi -ne".

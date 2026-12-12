@@ -124,7 +124,13 @@ a custom agent class: `--agent module.path:ClassName`.
 `routed_pi.py` subclasses `harbor.agents.installed.pi.Pi`. Before calling
 `super().run()`, it does three things:
 
-1. Uploads the repo to `/tmp/copperline` with `environment.upload_dir`.
+1. Copies the repo to a temporary staging directory and uploads that to
+   `/tmp/copperline` with `environment.upload_dir`. The staging copy drops
+   `.env`, `.git`, `jobs`, `runs`, `__pycache__` and `.venv`, so no API key
+   reaches the task container. `node_modules` **must stay**: the policy loader
+   imports the `yaml` package at load time, and a container without it fails
+   with `Cannot find module 'yaml'` (observed 2026-12-12, job
+   `jobs/smoke-routed/2026-12-12__14-59-33`).
 2. Rewrites the plugin's default policy and trace paths to absolute
    `/tmp/copperline/...` paths, so the plugin works from the task workdir.
 3. Symlinks `/tmp/copperline/plugin/router.ts` into Pi's auto-loaded extension
@@ -142,8 +148,26 @@ the trial's agent log directory.
 
 The plugin loaded and `route()` fired. The first Harbor attempt then failed with
 `Virtual model routed/auto routed to anthropic/claude-sonnet-5-5, which has no
-credentials` because the key env vars were empty in that job. The custom agent
-works; the credential wiring is the open item.
+credentials` because the key env vars were empty in that job. Sourcing `.env`
+before `harbor run` fixed that.
+
+**Observed — full routed model call inside Harbor (2026-12-12).** Evidence in
+`harness/harbor-injection/OBSERVED-2026-12-12-smoke.txt`, job
+`jobs/smoke-routed/2026-12-12__15-05-30`, Pi 1.8.0, Harbor 0.28.0:
+
+- Five turns, five routing decisions, all `anthropic/claude-sonnet-5-5`
+  (`step_down_not_earned` blocked the step down to Gemini).
+- The provider answered each turn: `provider=anthropic`, `model=claude-sonnet-5-5`,
+  `api=anthropic-messages`, real `responseId` values, `stopReason`
+  `tool_use` then `end_turn`.
+- Harbor recorded `n_input_tokens=30640`, `n_cache_tokens=22295`,
+  `n_output_tokens=1823`, `cost_usd=0.041316`, `exception_info=null`.
+- The router receipt reported the same cost (`0.041316`), so the plugin's
+  accounting matches the provider's usage on a real run.
+- The task's verifier reward was `0.0`. The run proves the routing path only.
+
+The router therefore works end to end inside Harbor: virtual model, decision,
+physical dispatch, provider response, usage, cost, trace, receipt.
 
 **Observed locally** (same auto-load path, `pi-dev`, Pi 1.8.0), evidence in
 `harness/harbor-injection/OBSERVED-2026-12-12.txt`:
@@ -162,6 +186,12 @@ task container.
 - Agent setup installs Pi on every trial. Two smoke runs failed before the agent
   started: one `AgentSetupTimeoutError`, one `NetworkConnectionError` during the
   nvm/npm install. These are infrastructure failures, not plugin failures.
+  `routed_pi.py` now retries the install up to 3 times (20 s apart) when it sees
+  `NetworkConnectionError`, and smoke runs use
+  `--agent-setup-timeout-multiplier 4` (360 s base, 1440 s effective). Setup in
+  the successful run took 102 s with no retry.
+- The trial uploads the whole repo. Anything that is not excluded by
+  `UPLOAD_EXCLUDE` in `routed_pi.py` is visible to the agent under test.
 - `--ae` values expand in the caller's shell. If `.env` is not sourced first,
   the keys arrive empty. The job config then stores empty strings.
 - A model name like `routed/auto` is not resolvable by LiteLLM. Harbor passes it
