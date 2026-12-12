@@ -21,6 +21,8 @@ policy: policy/route-policy.yaml
 rate_limit:
   rpm: 12            # free tier is 15/min; stay below it
   window_ms: 60000
+  tokens_per_minute: 200000   # 80% of the free-tier 250,000 input tokens/min
+  token_window_ms: 60000
   state: runs/ratelimit/gemini.json
 
 configs:

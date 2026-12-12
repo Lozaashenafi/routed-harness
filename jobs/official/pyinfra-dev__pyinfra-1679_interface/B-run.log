@@ -1,0 +1,34 @@
+config=B task=pyinfra-dev__pyinfra-1679_interface model=google/gemini-3.1-flash-lite
+rate limit: 12 requests/minute and 200000 input tokens/minute (free tier: 15 and 250000)
+rate state: runs/ratelimit/gemini.json (shared between runs)
+output: jobs/official/pyinfra-dev__pyinfra-1679_interface/B
+run trials one at a time; do not run two of these concurrently
+LiteLLM could not resolve model 'routed/auto'; passing it unchanged to the agent. For an OpenAI-compatible endpoint, use openai/<model-id> with OPENAI_API_KEY and OPENAI_BASE_URL. Use --api-format if supported, or --api-key-name and --base-url to override the connection.
+LiteLLM could not resolve model 'routed/auto'; passing it unchanged to the agent. For an OpenAI-compatible endpoint, use openai/<model-id> with OPENAI_API_KEY and OPENAI_BASE_URL. Use --api-format if supported, or --api-key-name and --base-url to override the connection.
+[routed_pi] rate state uploaded from /home/loza/Desktop/Mine/10acadamy/routed-harness/runs/ratelimit/gemini.json
+[routed_pi] secrets file uploaded (mode 0600)
+[routed_pi] rate state saved to /home/loza/Desktop/Mine/10acadamy/routed-harness/runs/ratelimit/gemini.json
+  1/1 Mean: 0.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:03:15 0:00:00
+adhoc • pi • routed/auto
+┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
+┃ Trials ┃ Exceptions ┃  Mean ┃
+┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
+│      1 │          0 │ 0.000 │
+└────────┴────────────┴───────┘
+
+┏━━━━━━━━┳━━━━━━━┓
+┃ Reward ┃ Count ┃
+┡━━━━━━━━╇━━━━━━━┩
+│ 0.0    │     1 │
+└────────┴───────┘
+
+Job Info
+Total runtime: 3m 16s
+Results written to 
+jobs/official/pyinfra-dev__pyinfra-1679_interface/B/2026-12-12__20-03-44/result.
+json
+Inspect results by running `harbor view 
+jobs/official/pyinfra-dev__pyinfra-1679_interface/B`
+Share results by running `harbor upload 
+jobs/official/pyinfra-dev__pyinfra-1679_interface/B/2026-12-12__20-03-44`
+

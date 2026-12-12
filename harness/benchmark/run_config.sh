@@ -63,22 +63,24 @@ fi
 
 export COPPERLINE_POLICY_REL=policy/route-policy.yaml
 export COPPERLINE_RATE_STATE=runs/ratelimit/gemini.json
-export ROUTE_RATE_LIMIT_RPM=12
 
-AE_ARGS=(
-  --ae ANTHROPIC_API_KEY="$ANTHROPIC_API_KEY"
-  --ae GEMINI_API_KEY="$GEMINI_API_KEY"
-  --ae ROUTE_RATE_LIMIT_RPM=12
-)
+# Router settings travel in the environment only. routed_pi.py forwards this
+# allowlist to the plugin, so no value reaches a command line.
+export ROUTE_RATE_LIMIT_RPM=12
+export ROUTE_RATE_WINDOW_MS=60000
+# Gemini free tier allows 250,000 input tokens per minute; use 80% of it.
+export ROUTE_RATE_TOKEN_BUDGET=200000
+export ROUTE_RATE_TOKEN_WINDOW_MS=60000
 if [[ "$CONFIG" != "Best" ]]; then
-  AE_ARGS+=(
-    --ae ROUTE_DISABLED=1
-    --ae ROUTE_PIN_MODEL="$PIN"
-  )
+  export ROUTE_DISABLED=1
+  export ROUTE_PIN_MODEL="$PIN"
+else
+  unset ROUTE_DISABLED ROUTE_PIN_MODEL 2>/dev/null || true
 fi
 
 echo "config=$CONFIG task=$TASK_ID model=$( [[ "$CONFIG" == "Best" ]] && echo routed/auto || echo "$PIN" )"
-echo "rate limit: 12 requests/minute (free tier is 15)"
+echo "rate limit: 12 requests/minute and 200000 input tokens/minute (free tier: 15 and 250000)"
+echo "rate state: $COPPERLINE_RATE_STATE (shared between runs)"
 echo "output: $OUT"
 echo "run trials one at a time; do not run two of these concurrently"
 
@@ -91,6 +93,6 @@ harbor run \
   -m routed/auto \
   --ak version=1.8.0 \
   --skip-credential-checks \
-  "${AE_ARGS[@]}" \
+  --env-file .env \
   --agent-setup-timeout-multiplier 4 \
   -o "$OUT"

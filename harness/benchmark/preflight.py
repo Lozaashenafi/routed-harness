@@ -72,18 +72,33 @@ def main() -> int:
     check("Harness excludes traces from the upload", '"traces"' in harness)
     check("Harness deletes the container trace before the run", "rm -f /tmp/copperline/traces/decisions.jsonl" in harness)
     check("Harness sets ROUTE_RATE_STATE_PATH", "ROUTE_RATE_STATE_PATH" in harness)
-    check("Harness copies the rate state back after the run", "rate state download" in harness)
+    check("Harness copies the rate state back after the run", "rate state download" in harness or "rate state saved" in harness)
+    check("Harness applies the plugin env via Harbor scoped_exec_env", "scoped_exec_env" in harness)
+    check("Harness saves npm setup failure logs outside the container", "setup-failure-attempt" in harness or "setup_failure" in harness)
+    check("Harness forwards secrets only from the host environment", "SECRET_ENV_KEYS" in harness)
+    check("Harness uploads secrets as a 0600 file", "CONTAINER_SECRETS_PATH" in harness and "secrets_file_content" in harness)
+    check("Harness never passes secrets through scoped exec env", "Secrets never travel in the environment" in harness or "never travel in the environment" in harness)
 
     router = (ROOT / "plugin" / "router.ts").read_text()
     check("Pinned mode reads ROUTE_PIN_MODEL", "process.env.ROUTE_PIN_MODEL ?? policy.models.strong" in router)
     check("Pinned mode writes a trace entry", 'engine: "pinned"' in router)
     check("Limiter applies in routed and pinned mode", router.count("limiter.acquire") >= 2)
+    check("Router estimates prompt tokens", "estimatePromptTokens" in router)
+    check("Router reconciles the token budget with usage", "limiter.reconcile" in router)
 
     limiter = (ROOT / "src" / "rate" / "limiter.ts").read_text()
     check("Limiter default is 12 requests/minute", "DEFAULT_MAX_REQUESTS = 12" in limiter)
     check("Limiter default window is 60 s", "DEFAULT_WINDOW_MS = 60_000" in limiter)
     check("Limiter delays instead of dropping", "await this.sleep(wait)" in limiter)
+    check("Limiter has a token budget", "DEFAULT_MAX_TOKENS" in limiter)
+    check("Limiter warns when the state path is missing", "warnMissingStatePath" in limiter or "ROUTE_RATE_STATE_PATH is unset" in limiter)
+    check("Limiter persists token counts", '"tokens"' in limiter or "tokens:" in limiter)
+    check("Limiter rejects oversized requests", "maxTokensPerRequest" in limiter and "exceeds the maximum input tokens" in limiter)
     check("Rate limit is below the 15/min free tier", config["rate_limit"]["rpm"] <= 12)
+    check(
+        "Token budget is below the 250,000/min free tier",
+        int(config["rate_limit"].get("tokens_per_minute", 250_000)) <= 200_000,
+    )
     check("Official matrix is 5 x 3 = 15 runs", config["tasks"]["count"] * config["runs_per_task"] == 15)
 
     # 5. Credentials (names only; values are never printed).
@@ -98,6 +113,15 @@ def main() -> int:
             env[k.strip()] = v.strip().strip('"').strip("'")
     check("ANTHROPIC_API_KEY is present", bool(env.get("ANTHROPIC_API_KEY")))
     check("GEMINI_API_KEY is present", bool(env.get("GEMINI_API_KEY")))
+
+    # 5b. run_config.sh uses environment inheritance, not argv, for secrets.
+    run_config = (ROOT / "harness" / "benchmark" / "run_config.sh").read_text()
+    check(
+        "run_config.sh does not put API keys on the command line",
+        "--ae ANTHROPIC_API_KEY" not in run_config and "--ae GEMINI_API_KEY" not in run_config,
+    )
+    check("run_config.sh loads keys via --env-file", "--env-file .env" in run_config)
+    check("run_config.sh forwards the shared rate state path", "COPPERLINE_RATE_STATE" in run_config)
 
     # 6. No fabricated benchmark output.
     heldout_dirs = []

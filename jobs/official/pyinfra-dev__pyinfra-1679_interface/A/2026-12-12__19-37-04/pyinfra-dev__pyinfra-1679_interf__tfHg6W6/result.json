@@ -1,0 +1,139 @@
+{
+    "schema_version": 1,
+    "id": "1f7bcea3-a8e1-4a41-8928-e8f93f48b84e",
+    "task_name": "swe-rebench/pyinfra-dev__pyinfra-1679_interface",
+    "trial_name": "pyinfra-dev__pyinfra-1679_interf__tfHg6W6",
+    "trial_uri": "file:///home/loza/Desktop/Mine/10acadamy/routed-harness/jobs/official/pyinfra-dev__pyinfra-1679_interface/A/2026-12-12__19-37-04/pyinfra-dev__pyinfra-1679_interf__tfHg6W6",
+    "task_id": {
+        "org": "swe-rebench",
+        "name": "pyinfra-dev__pyinfra-1679_interface",
+        "ref": "latest"
+    },
+    "source": null,
+    "task_checksum": "2a4a48d37133860ecbd3d6c907d526b0f308b73a72bfee561407ba170ecf6241",
+    "config": {
+        "schema_version": 1,
+        "task": {
+            "path": null,
+            "git_url": null,
+            "git_commit_id": null,
+            "name": "swe-rebench/pyinfra-dev__pyinfra-1679_interface",
+            "ref": "latest",
+            "overwrite": false,
+            "download_dir": null,
+            "source": null
+        },
+        "trial_name": "pyinfra-dev__pyinfra-1679_interf__tfHg6W6",
+        "trials_dir": "jobs/official/pyinfra-dev__pyinfra-1679_interface/A/2026-12-12__19-37-04",
+        "install_only": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": 4.0,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "routed_pi:RoutedPi",
+            "import_path": null,
+            "model_name": "routed/auto",
+            "base_url": null,
+            "model_api_key_name": null,
+            "model_api_format": null,
+            "skip_model_parsing": false,
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {
+                "version": "1.8.0"
+            },
+            "mcp_servers": []
+        },
+        "user_agent": null,
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": true,
+            "stream": false,
+            "record": false,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": null,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "disable": false
+        },
+        "override_error_policy": {},
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "extra_instructions": [],
+        "job_id": "3640b7d2-12db-49a7-a7f1-042fd1520605",
+        "source_trial": null
+    },
+    "agent_info": {
+        "name": "pi",
+        "version": "1.8.0",
+        "model_info": {
+            "name": "routed/auto",
+            "provider": null
+        }
+    },
+    "agent_result": {
+        "n_input_tokens": 20526,
+        "n_cache_tokens": 11677,
+        "n_output_tokens": 1208,
+        "cost_usd": 0.0353662,
+        "model_usage": {
+            "routed/auto": {
+                "n_input_tokens": 20526,
+                "n_cache_tokens": 11677,
+                "n_output_tokens": 1208,
+                "cost_usd": 0.0353662
+            }
+        },
+        "rollout_details": null,
+        "metadata": null
+    },
+    "verifier_result": {
+        "rewards": {
+            "reward": 0.0
+        }
+    },
+    "verifier_environment_mode": "shared",
+    "exception_info": null,
+    "started_at": "2026-12-12T16:37:23.691357Z",
+    "finished_at": "2026-12-12T16:53:02.858446Z",
+    "environment_setup": {
+        "started_at": "2026-12-12T16:37:23.711961Z",
+        "finished_at": "2026-12-12T16:48:52.607413Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-12-12T16:48:52.607460Z",
+        "finished_at": "2026-12-12T16:52:34.076300Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-12-12T16:52:34.076606Z",
+        "finished_at": "2026-12-12T16:52:47.801476Z"
+    },
+    "verifier": {
+        "started_at": "2026-12-12T16:52:48.093114Z",
+        "finished_at": "2026-12-12T16:52:49.970676Z"
+    },
+    "step_results": null,
+    "reward_valid": true
+}

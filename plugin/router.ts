@@ -7,7 +7,18 @@ import { createEngine } from "../src/engines/registry.ts";
 import { estimateSwitchCost } from "../src/cost/estimator.ts";
 import { historyCompatibleWithTarget } from "../src/policy/history.ts";
 import { ProviderRateLimiter } from "../src/rate/limiter.ts";
+import { loadSecretsFromFile } from "../src/secrets/loader.ts";
 import type { Signals } from "../src/engines/types.ts";
+
+// Load provider keys from the 0600 secrets file before anything else. Values
+// never travel through process arguments.
+const _secretsResult = loadSecretsFromFile(process.env.ROUTE_SECRETS_PATH);
+if (_secretsResult.loaded.length) {
+  console.error(`[router] loaded secrets: ${_secretsResult.loaded.join(",")}`);
+}
+if (_secretsResult.error) {
+  console.error(`[router] secrets: ${_secretsResult.error}`);
+}
 
 interface RouterState {
   disabled: boolean;
@@ -66,6 +77,19 @@ function splitModel(m: string): [string, string] {
   return [m.slice(0, i), m.slice(i + 1)];
 }
 
+// Conservative prompt-size estimate for the provider token budget. The
+// provider quota counts input tokens per minute, not requests, so the limiter
+// needs a size before the call. ~4 characters per token, rounded up.
+function estimatePromptTokens(messages: unknown): number {
+  let chars = 0;
+  try {
+    chars = JSON.stringify(messages ?? "").length;
+  } catch {
+    return 64_000;
+  }
+  return Math.max(1_000, Math.ceil(chars / 4) + 256);
+}
+
 export default function (pi: ExtensionAPI) {
   const policyPath = process.env.ROUTE_POLICY_PATH ?? "policy/route-policy.yaml";
   const policy = loadPolicy(policyPath);
@@ -74,11 +98,18 @@ export default function (pi: ExtensionAPI) {
   const tracePath = process.env.ROUTE_TRACE_PATH ?? join("traces", "decisions.jsonl");
   const rateLimitRpm = Number(process.env.ROUTE_RATE_LIMIT_RPM ?? "12");
   const rateLimitWindowMs = Number(process.env.ROUTE_RATE_WINDOW_MS ?? "60000");
+  const rateTokenBudget = Number(process.env.ROUTE_RATE_TOKEN_BUDGET ?? "200000");
+  const rateTokenWindowMs = Number(process.env.ROUTE_RATE_TOKEN_WINDOW_MS ?? "60000");
   const limiter = new ProviderRateLimiter({
     maxRequests: Number.isFinite(rateLimitRpm) && rateLimitRpm > 0 ? rateLimitRpm : 12,
     windowMs: Number.isFinite(rateLimitWindowMs) && rateLimitWindowMs > 0 ? rateLimitWindowMs : 60_000,
+    maxTokensPerWindow:
+      Number.isFinite(rateTokenBudget) && rateTokenBudget > 0 ? rateTokenBudget : 200_000,
+    tokenWindowMs:
+      Number.isFinite(rateTokenWindowMs) && rateTokenWindowMs > 0 ? rateTokenWindowMs : 60_000,
     statePath: process.env.ROUTE_RATE_STATE_PATH,
   });
+  const limiterLimits = limiter.limits;
 
   let state: RouterState = defaultState();
   if (process.env.ROUTE_DISABLED === "1") {
@@ -96,6 +127,11 @@ export default function (pi: ExtensionAPI) {
   pi.on("session_start", async () => {
     console.error(`[router] loaded engine=${engine.name} policy=${policyPath}`);
     console.error(`[router] env anthropic=${!!process.env.ANTHROPIC_API_KEY} gemini=${!!process.env.GEMINI_API_KEY}`);
+    console.error(
+      `[router] rate state=${process.env.ROUTE_RATE_STATE_PATH ?? "<unset>"} ` +
+        `rpm=${limiterLimits.maxRequests}/${limiterLimits.windowMs}ms ` +
+        `tokens=${limiterLimits.maxTokensPerWindow}/${limiterLimits.tokenWindowMs}ms`,
+    );
   });
 
   pi.on("tool_call", async (event: any) => {
@@ -124,6 +160,15 @@ export default function (pi: ExtensionAPI) {
       if (typeof u?.output === "number") state.totalOutput += u.output;
       if (typeof u?.cacheRead === "number") state.totalCacheRead += u.cacheRead;
       if (typeof u?.cacheWrite === "number") state.totalCacheWrite += u.cacheWrite;
+      // Replace the estimate with the provider's count so the shared token
+      // budget tracks the real usage.
+      if (state.currentProvider === "google") {
+        const inputTokens =
+          (typeof u?.input === "number" ? u.input : 0) +
+          (typeof u?.cacheRead === "number" ? u.cacheRead : 0) +
+          (typeof u?.cacheWrite === "number" ? u.cacheWrite : 0);
+        limiter.reconcile("google", inputTokens);
+      }
     }
   });
 
@@ -149,7 +194,9 @@ export default function (pi: ExtensionAPI) {
         const [p, i] = splitModel(pinned);
         const m = ctx.modelRegistry.find(p, i);
         if (!m) throw new Error(`router: no model ${pinned}`);
-        const rateLimitWaitMs = p === "google" ? await limiter.acquire(p) : 0;
+        const estimatedTokens = p === "google" ? estimatePromptTokens(request?.messages) : 0;
+        const rateLimitWaitMs =
+          p === "google" ? await limiter.acquire(p, estimatedTokens) : 0;
         state.currentProvider = p;
         state.currentId = i;
         state.modelMix[pinned] = (state.modelMix[pinned] ?? 0) + 1;
@@ -167,6 +214,7 @@ export default function (pi: ExtensionAPI) {
           initialRequest: !request?.previous?.model,
           historyAllowed: true,
           rateLimitWaitMs,
+          estimatedTokens,
         });
         return { model: m, thinkingLevel: "medium" as any, state };
       }
@@ -250,8 +298,11 @@ export default function (pi: ExtensionAPI) {
       const model = ctx.modelRegistry.find(prov, id);
       if (!model) throw new Error(`router: no model ${finalModel}`);
 
-      // Provider-level rate limit. Delays the call; never drops it.
-      const rateLimitWaitMs = prov === "google" ? await limiter.acquire(prov) : 0;
+      // Provider-level rate limit: requests and input tokens per window.
+      // Delays the call; never drops it.
+      const estimatedTokens = prov === "google" ? estimatePromptTokens(request?.messages) : 0;
+      const rateLimitWaitMs =
+        prov === "google" ? await limiter.acquire(prov, estimatedTokens) : 0;
 
       const thinkingLevel =
         rec.effort === "high" ? "high" : rec.effort === "medium" ? "medium" : "low";
@@ -272,6 +323,7 @@ export default function (pi: ExtensionAPI) {
         historyBlockedBy: historyCheck.blockedBy,
         historyUnsignedToolCalls: historyCheck.unsignedToolCalls,
         rateLimitWaitMs,
+        estimatedTokens,
         estimatedStayCost: est.stay.cost,
         estimatedSwitchCost: est.switch.cost,
         estimatedDelta: est.delta,
