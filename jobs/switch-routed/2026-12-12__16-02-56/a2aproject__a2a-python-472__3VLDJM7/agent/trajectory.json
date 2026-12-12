@@ -1,0 +1,112 @@
+{
+  "schema_version": "ATIF-v1.7",
+  "session_id": "01a26a5e-998f-763c-bc56-8413a0c519c2",
+  "agent": {
+    "name": "pi",
+    "version": "1.8.0",
+    "model_name": "routed/auto"
+  },
+  "steps": [
+    {
+      "step_id": 1,
+      "timestamp": "2026-12-12T13:08:37.402Z",
+      "source": "user",
+      "message": "[Bug]: Task state is not persisted to TaskStore after client disconnect\n### What happened?\n\nWhen the client-side connection is terminated, the `EventConsumer` stops processing. As a result, any changes to the task state after the disconnection are not persisted to the `TaskStore`. The task itself continues running in the background, but its updated state is no longer reflected in the `TaskStore`.\n\nThis issue was previously reported in [this comment](https://github.com/a2aproject/a2a-python/issues/296#issuecomment-3243967253), but the parent issue was closed following a pull request merge.\n\n## Steps to Reproduce\n\nTo reproduce the issue, edit `a2a-samples/samples/python/agents/helloworld` as follows:\n\nUpdate a2a-sdk to the latest commit of main branch (8c59545fc1e62faec7e81b4ead015a510765d701)\n\nImplement `HelloWorldAgentExecuter.execute`:\n\n```python\nfrom a2a.server.tasks import TaskUpdater\nfrom a2a.utils import new_task\n\ntask = new_task(context.message)\nupdater = TaskUpdater(event_queue, task.id, task.context_id)\nawait updater.start_work()\nawait asyncio.sleep(5)\nresult = await self.agent.invoke()\nawait updater.complete(new_agent_text_message(result))\n```\n\nAdd the following logger setup in `__main__.py`:\n\n```python\ntask_store_logger = logging.getLogger('a2a.server.tasks.inmemory_task_store')\ntask_store_logger.setLevel(logging.DEBUG)\ntask_store_logger.addHandler(logging.StreamHandler(sys.stdout))\n```\n\n## Normal case\n\nSend a request using the following curl command:\n\n```\ncurl -X POST \\\n    -i -s \\\n    --header \"Content-Type: application/json\" \\\n    --data \"{\\\"jsonrpc\\\":\\\"2.0\\\",\\\"id\\\":1,\\\"method\\\":\\\"message/stream\\\",\\\"params\\\":{\\\"message\\\":{\\\"role\\\":\\\"user\\\",\\\"parts\\\":[{\\\"kind\\\":\\\"text\\\",\\\"text\\\":\\\"\u30c6\u30b9\u30c8\u30e1\u30c3\u30bb\u30fc\u30b8\\\"}],\\\"messageId\\\":\\\"some-id\\\"}}}\" \\\n    http://localhost:9999/\n```\n\nA normal run (without disconnection) produces logs like:\n\n```\nAttempting to get task with id: 42b2b321-37d9-4764-921c-2d2d0237be78\nTask 42b2b321-37d9-4764-921c-2d2d0237be78 not found in store.\nTask 42b2b321-37d9-4764-921c-2d2d0237be78 saved successfully.\nTask 42b2b321-37d9-4764-921c-2d2d0237be78 saved successfully.\nTask 42b2b321-37d9-4764-921c-2d2d0237be78 saved successfully.\n```\n\n## Problematic case\n\nSend the same request but cancel it by pressing `Ctrl + C`.\n\nIn this case, the last \u201csaved successfully\u201d log line is missing:\n\n```\nAttempting to get task with id: 42b2b321-37d9-4764-921c-2d2d0237be78\nTask 42b2b321-37d9-4764-921c-2d2d0237be78 not found in store.\nTask 42b2b321-37d9-4764-921c-2d2d0237be78 saved successfully.\nTask 42b2b321-37d9-4764-921c-2d2d0237be78 saved successfully.\n```\n\nThis shows that the call to `updater.complete` was not persisted.\n\n**Summary of the issue:**\n\nWhen the client disconnects, the `EventConsumer` stops, and subsequent state updates are no longer persisted by the `TaskManager`. This causes the actual progress of the task and the persisted state to diverge after a disconnect.\n\n### Relevant log output\n\n```shell\n\n```\n\n### Code of Conduct\n\n- [x] I agree to follow this project's Code of Conduct",
+      "extra": {
+        "pi_event_id": "33a8fd1c",
+        "pi_parent_id": "3e724fe5"
+      }
+    },
+    {
+      "step_id": 2,
+      "timestamp": "2026-12-12T13:08:41.508Z",
+      "source": "agent",
+      "model_name": "routed/auto",
+      "message": "",
+      "tool_calls": [
+        {
+          "tool_call_id": "toolu_019Z7VjS85FT6tMU2xUALD1v",
+          "function_name": "bash",
+          "arguments": {
+            "command": "cd / && d=$(find / -name default_request_handler.py -path \"*a2a/server*\" 2>/dev/null | head -1); echo $d; grep -n \"consume\\|async def\\|cleanup\\|background\" $d | head -80",
+            "timeout": 30
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "toolu_019Z7VjS85FT6tMU2xUALD1v",
+            "content": "/testbed/src/a2a/server/request_handlers/default_request_handler.py\n70:    _background_tasks: set[asyncio.Task]\n106:        # Tracks background tasks (e.g., deferred cleanups) to avoid orphaning\n108:        self._background_tasks = set()\n110:    async def on_get_task(\n141:    async def on_cancel_task(\n186:        consumer = EventConsumer(queue)\n187:        result = await result_aggregator.consume_all(consumer)\n204:    async def _run_event_stream(\n216:    async def _setup_message_execution(\n297:    async def _send_push_notification_if_needed(\n306:    async def on_message_send(\n324:        consumer = EventConsumer(queue)\n325:        producer_task.add_done_callback(consumer.agent_task_callback)\n334:            async def push_notification_callback() -> None:\n342:            ) = await result_aggregator.consume_and_break_on_interrupt(\n343:                consumer,\n353:                cleanup_task = asyncio.create_task(\n354:                    self._cleanup_producer(producer_task, task_id)\n356:                cleanup_task.set_name(f'cleanup_producer:{task_id}')\n357:                self._track_background_task(cleanup_task)\n359:                await self._cleanup_producer(producer_task, task_id)\n371:    async def on_message_send_stream(\n390:            consumer = EventConsumer(queue)\n391:            producer_task.add_done_callback(consumer.agent_task_callback)\n392:            async for event in result_aggregator.consume_and_emit(consumer):\n401:            cleanup_task = asyncio.create_task(\n402:                self._cleanup_producer(producer_task, task_id)\n404:            cleanup_task.set_name(f'cleanup_producer:{task_id}')\n405:            self._track_background_task(cleanup_task)\n407:    async def _register_producer(\n414:    def _track_background_task(self, task: asyncio.Task) -> None:\n415:        \"\"\"Tracks a background task and logs exceptions on completion.\n420:        self._background_tasks.add(task)\n433:                self._background_tasks.discard(completed)\n437:    async def _cleanup_producer(\n448:    async def on_set_task_push_notification_config(\n471:    async def on_get_task_push_notification_config(\n502:    async def on_resubscribe_to_task(\n537:        consumer = EventConsumer(queue)\n538:        async for event in result_aggregator.consume_and_emit(consumer):\n541:    async def on_list_task_push_notification_config(\n568:    async def on_delete_task_push_notification_config(",
+            "extra": {
+              "tool_name": "bash",
+              "is_error": false
+            }
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 3610,
+        "completion_tokens": 144,
+        "cached_tokens": 0,
+        "cost_usd": 0.010463,
+        "extra": {
+          "cache_write_tokens": 3606,
+          "reasoning_tokens": 0,
+          "pi_total_tokens": 3754
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "c77213e5",
+        "pi_parent_id": "f5900f8c",
+        "provider": "anthropic",
+        "api": "anthropic-messages",
+        "response_id": "msg_011ChwtG5N431UkwkjTdGgpF",
+        "response_model": null,
+        "stop_reason": "toolUse",
+        "raw_stop_reason": "tool_use"
+      }
+    },
+    {
+      "step_id": 3,
+      "timestamp": "2026-12-12T13:08:44.450Z",
+      "source": "agent",
+      "model_name": "routed/auto",
+      "message": "",
+      "metrics": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "cached_tokens": 0,
+        "extra": {
+          "cache_write_tokens": 0,
+          "reasoning_tokens": 0,
+          "pi_total_tokens": 0
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "032cf848",
+        "pi_parent_id": "791a5747",
+        "provider": "google",
+        "api": "google-generative-ai",
+        "response_id": null,
+        "response_model": null,
+        "stop_reason": "error",
+        "raw_stop_reason": null
+      }
+    }
+  ],
+  "final_metrics": {
+    "total_prompt_tokens": 3610,
+    "total_completion_tokens": 144,
+    "total_cached_tokens": 0,
+    "total_cost_usd": 0.010463,
+    "total_steps": 3,
+    "extra": {
+      "cache_write_tokens": 3606,
+      "reasoning_tokens": 0,
+      "pi_total_tokens": 3754
+    }
+  }
+}

@@ -1,0 +1,234 @@
+Updated 2 paths from b600d32
+============================= test session starts ==============================
+collecting ... collected 81 items
+
+tests/server/events/test_event_queue.py::test_constructor_default_max_queue_size PASSED [  1%]
+tests/server/events/test_event_queue.py::test_constructor_max_queue_size PASSED [  2%]
+tests/server/events/test_event_queue.py::test_constructor_invalid_max_queue_size PASSED [  3%]
+tests/server/events/test_event_queue.py::test_enqueue_and_dequeue_event PASSED [  4%]
+tests/server/events/test_event_queue.py::test_dequeue_event_no_wait PASSED [  6%]
+tests/server/events/test_event_queue.py::test_dequeue_event_empty_queue_no_wait PASSED [  7%]
+tests/server/events/test_event_queue.py::test_dequeue_event_wait PASSED  [  8%]
+tests/server/events/test_event_queue.py::test_task_done PASSED           [  9%]
+tests/server/events/test_event_queue.py::test_enqueue_different_event_types PASSED [ 11%]
+tests/server/events/test_event_queue.py::test_enqueue_event_propagates_to_children PASSED [ 12%]
+tests/server/events/test_event_queue.py::test_enqueue_event_when_closed PASSED [ 13%]
+tests/server/events/test_event_queue.py::test_dequeue_event_closed_and_empty_no_wait PASSED [ 14%]
+tests/server/events/test_event_queue.py::test_dequeue_event_closed_and_empty_waits_then_raises PASSED [ 16%]
+tests/server/events/test_event_queue.py::test_tap_creates_child_queue PASSED [ 17%]
+tests/server/events/test_event_queue.py::test_close_sets_flag_and_handles_internal_queue_old_python PASSED [ 18%]
+tests/server/events/test_event_queue.py::test_close_sets_flag_and_handles_internal_queue_new_python PASSED [ 19%]
+tests/server/events/test_event_queue.py::test_close_graceful_py313_waits_for_join_and_children FAILED [ 20%]
+tests/server/events/test_event_queue.py::test_close_propagates_to_children PASSED [ 22%]
+tests/server/events/test_event_queue.py::test_close_idempotent PASSED    [ 23%]
+tests/server/events/test_event_queue.py::test_is_closed_reflects_state PASSED [ 24%]
+tests/server/events/test_event_queue.py::test_close_with_immediate_true PASSED [ 25%]
+tests/server/events/test_event_queue.py::test_close_immediate_propagates_to_children PASSED [ 27%]
+tests/server/events/test_event_queue.py::test_clear_events_current_queue_only PASSED [ 28%]
+tests/server/events/test_event_queue.py::test_clear_events_with_children PASSED [ 29%]
+tests/server/events/test_event_queue.py::test_clear_events_empty_queue PASSED [ 30%]
+tests/server/events/test_event_queue.py::test_clear_events_closed_queue PASSED [ 32%]
+tests/server/request_handlers/test_default_request_handler.py::test_init_default_dependencies PASSED [ 33%]
+tests/server/request_handlers/test_default_request_handler.py::test_on_get_task_not_found PASSED [ 34%]
+tests/server/request_handlers/test_default_request_handler.py::test_on_cancel_task_task_not_found PASSED [ 35%]
+tests/server/request_handlers/test_default_request_handler.py::test_on_cancel_task_queue_tap_returns_none PASSED [ 37%]
+tests/server/request_handlers/test_default_request_handler.py::test_on_cancel_task_cancels_running_agent PASSED [ 38%]
+tests/server/request_handlers/test_default_request_handler.py::test_on_cancel_task_completes_during_cancellation PASSED [ 39%]
+tests/server/request_handlers/test_default_request_handler.py::test_on_cancel_task_invalid_result_type PASSED [ 40%]
+tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_with_push_notification PASSED [ 41%]
+tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_with_push_notification_in_non_blocking_request PASSED [ 43%]
+tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_with_push_notification_no_existing_Task PASSED [ 44%]
+tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_no_result_from_aggregator PASSED [ 45%]
+tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_task_id_mismatch PASSED [ 46%]
+tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_non_blocking PASSED [ 48%]
+tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_interrupted_flow PASSED [ 49%]
+tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_stream_with_push_notification PASSED [ 50%]
+tests/server/request_handlers/test_default_request_handler.py::test_stream_disconnect_then_resubscribe_receives_future_events PASSED [ 51%]
+tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_stream_client_disconnect_triggers_background_cleanup_and_producer_continues FAILED [ 53%]
+tests/server/request_handlers/test_default_request_handler.py::test_disconnect_persists_final_task_to_store FAILED [ 54%]
+tests/server/request_handlers/test_default_request_handler.py::test_background_cleanup_task_is_tracked_and_cleared PASSED [ 55%]
+tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_stream_task_id_mismatch PASSED [ 56%]
+tests/server/request_handlers/test_default_request_handler.py::test_cleanup_producer_task_id_not_in_running_agents PASSED [ 58%]
+tests/server/request_handlers/test_default_request_handler.py::test_set_task_push_notification_config_no_notifier PASSED [ 59%]
+tests/server/request_handlers/test_default_request_handler.py::test_set_task_push_notification_config_task_not_found PASSED [ 60%]
+tests/server/request_handlers/test_default_request_handler.py::test_get_task_push_notification_config_no_store PASSED [ 61%]
+tests/server/request_handlers/test_default_request_handler.py::test_get_task_push_notification_config_task_not_found PASSED [ 62%]
+tests/server/request_handlers/test_default_request_handler.py::test_get_task_push_notification_config_info_not_found PASSED [ 64%]
+tests/server/request_handlers/test_default_request_handler.py::test_get_task_push_notification_config_info_with_config PASSED [ 65%]
+tests/server/request_handlers/test_default_request_handler.py::test_get_task_push_notification_config_info_with_config_no_id PASSED [ 66%]
+tests/server/request_handlers/test_default_request_handler.py::test_on_resubscribe_to_task_task_not_found PASSED [ 67%]
+tests/server/request_handlers/test_default_request_handler.py::test_on_resubscribe_to_task_queue_not_found PASSED [ 69%]
+tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_stream PASSED [ 70%]
+tests/server/request_handlers/test_default_request_handler.py::test_list_task_push_notification_config_no_store PASSED [ 71%]
+tests/server/request_handlers/test_default_request_handler.py::test_list_task_push_notification_config_task_not_found PASSED [ 72%]
+tests/server/request_handlers/test_default_request_handler.py::test_list_no_task_push_notification_config_info PASSED [ 74%]
+tests/server/request_handlers/test_default_request_handler.py::test_list_task_push_notification_config_info_with_config PASSED [ 75%]
+tests/server/request_handlers/test_default_request_handler.py::test_list_task_push_notification_config_info_with_config_and_no_id PASSED [ 76%]
+tests/server/request_handlers/test_default_request_handler.py::test_delete_task_push_notification_config_no_store PASSED [ 77%]
+tests/server/request_handlers/test_default_request_handler.py::test_delete_task_push_notification_config_task_not_found PASSED [ 79%]
+tests/server/request_handlers/test_default_request_handler.py::test_delete_no_task_push_notification_config_info PASSED [ 80%]
+tests/server/request_handlers/test_default_request_handler.py::test_delete_task_push_notification_config_info_with_config PASSED [ 81%]
+tests/server/request_handlers/test_default_request_handler.py::test_delete_task_push_notification_config_info_with_config_and_no_id PASSED [ 82%]
+tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_task_in_terminal_state[canceled] PASSED [ 83%]
+tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_task_in_terminal_state[completed] PASSED [ 85%]
+tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_task_in_terminal_state[failed] PASSED [ 86%]
+tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_task_in_terminal_state[rejected] PASSED [ 87%]
+tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_stream_task_in_terminal_state[canceled] PASSED [ 88%]
+tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_stream_task_in_terminal_state[completed] PASSED [ 90%]
+tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_stream_task_in_terminal_state[failed] PASSED [ 91%]
+tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_stream_task_in_terminal_state[rejected] PASSED [ 92%]
+tests/server/request_handlers/test_default_request_handler.py::test_on_resubscribe_to_task_in_terminal_state[canceled] PASSED [ 93%]
+tests/server/request_handlers/test_default_request_handler.py::test_on_resubscribe_to_task_in_terminal_state[completed] PASSED [ 95%]
+tests/server/request_handlers/test_default_request_handler.py::test_on_resubscribe_to_task_in_terminal_state[failed] PASSED [ 96%]
+tests/server/request_handlers/test_default_request_handler.py::test_on_resubscribe_to_task_in_terminal_state[rejected] PASSED [ 97%]
+tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_task_id_provided_but_task_not_found PASSED [ 98%]
+tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_stream_task_id_provided_but_task_not_found PASSED [100%]
+
+=================================== FAILURES ===================================
+/testbed/tests/server/events/test_event_queue.py:324: AssertionError: Expected mock to have been awaited once. Awaited 0 times.
+/opt/conda/envs/testbed/lib/python3.12/asyncio/timeouts.py:115: TimeoutError
+/testbed/tests/server/request_handlers/test_default_request_handler.py:1485: AssertionError: assert <TaskState.working: 'working'> == <TaskState.co...: 'completed'>
+=============================== warnings summary ===============================
+tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_stream_with_push_notification
+  /opt/conda/envs/testbed/lib/python3.12/unittest/mock.py:2217: RuntimeWarning: coroutine 'test_on_message_send_with_push_notification.<locals>.get_current_result' was never awaited
+    def __init__(self, name, parent):
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_stream_with_push_notification
+  /opt/conda/envs/testbed/lib/python3.12/unittest/mock.py:2217: RuntimeWarning: coroutine 'test_on_message_send_with_push_notification_no_existing_Task.<locals>.get_current_result' was never awaited
+    def __init__(self, name, parent):
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_stream_with_push_notification
+  /opt/conda/envs/testbed/lib/python3.12/unittest/mock.py:2217: RuntimeWarning: coroutine 'DefaultRequestHandler._run_event_stream' was never awaited
+    def __init__(self, name, parent):
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_stream_with_push_notification
+  /opt/conda/envs/testbed/lib/python3.12/unittest/mock.py:2217: RuntimeWarning: coroutine 'DefaultRequestHandler._cleanup_producer' was never awaited
+    def __init__(self, name, parent):
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_stream_client_disconnect_triggers_background_cleanup_and_producer_continues
+tests/server/request_handlers/test_default_request_handler.py::test_background_cleanup_task_is_tracked_and_cleared
+  /testbed/src/a2a/server/tasks/task_manager.py:262: RuntimeWarning: coroutine 'AsyncMockMixin._execute_mock_call' was never awaited
+    task.history.append(task.status.message)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_stream_client_disconnect_triggers_background_cleanup_and_producer_continues
+tests/server/request_handlers/test_default_request_handler.py::test_background_cleanup_task_is_tracked_and_cleared
+  /testbed/src/a2a/server/tasks/task_manager.py:267: RuntimeWarning: coroutine 'AsyncMockMixin._execute_mock_call' was never awaited
+    task.history.append(message)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+==================================== PASSES ====================================
+________________________ test_enqueue_event_when_closed ________________________
+------------------------------ Captured log call -------------------------------
+WARNING  a2a.server.events.event_queue:event_queue.py:54 Queue is closed. Event will not be enqueued.
+WARNING  a2a.server.events.event_queue:event_queue.py:99 Queue is closed. Event will not be dequeued.
+WARNING  a2a.server.events.event_queue:event_queue.py:99 Queue is closed. Event will not be dequeued.
+_________________ test_dequeue_event_closed_and_empty_no_wait __________________
+------------------------------ Captured log call -------------------------------
+WARNING  a2a.server.events.event_queue:event_queue.py:99 Queue is closed. Event will not be dequeued.
+____________ test_dequeue_event_closed_and_empty_waits_then_raises _____________
+------------------------------ Captured log call -------------------------------
+WARNING  a2a.server.events.event_queue:event_queue.py:99 Queue is closed. Event will not be dequeued.
+____________________ test_on_message_send_task_id_mismatch _____________________
+------------------------------ Captured log call -------------------------------
+ERROR    a2a.server.request_handlers.default_request_handler:default_request_handler.py:288 Agent generated task_id=DIFFERENT_task_id_1 does not match the RequestContext task_id=context_task_id_1.
+_________________ test_on_message_send_stream_task_id_mismatch _________________
+------------------------------ Captured log call -------------------------------
+ERROR    a2a.server.request_handlers.default_request_handler:default_request_handler.py:288 Agent generated task_id=DIFFERENT_stream_task_id does not match the RequestContext task_id=stream_task_id_ctx.
+=========================== short test summary info ============================
+PASSED tests/server/events/test_event_queue.py::test_constructor_default_max_queue_size
+PASSED tests/server/events/test_event_queue.py::test_constructor_max_queue_size
+PASSED tests/server/events/test_event_queue.py::test_constructor_invalid_max_queue_size
+PASSED tests/server/events/test_event_queue.py::test_enqueue_and_dequeue_event
+PASSED tests/server/events/test_event_queue.py::test_dequeue_event_no_wait
+PASSED tests/server/events/test_event_queue.py::test_dequeue_event_empty_queue_no_wait
+PASSED tests/server/events/test_event_queue.py::test_dequeue_event_wait
+PASSED tests/server/events/test_event_queue.py::test_task_done
+PASSED tests/server/events/test_event_queue.py::test_enqueue_different_event_types
+PASSED tests/server/events/test_event_queue.py::test_enqueue_event_propagates_to_children
+PASSED tests/server/events/test_event_queue.py::test_enqueue_event_when_closed
+PASSED tests/server/events/test_event_queue.py::test_dequeue_event_closed_and_empty_no_wait
+PASSED tests/server/events/test_event_queue.py::test_dequeue_event_closed_and_empty_waits_then_raises
+PASSED tests/server/events/test_event_queue.py::test_tap_creates_child_queue
+PASSED tests/server/events/test_event_queue.py::test_close_sets_flag_and_handles_internal_queue_old_python
+PASSED tests/server/events/test_event_queue.py::test_close_sets_flag_and_handles_internal_queue_new_python
+PASSED tests/server/events/test_event_queue.py::test_close_propagates_to_children
+PASSED tests/server/events/test_event_queue.py::test_close_idempotent
+PASSED tests/server/events/test_event_queue.py::test_is_closed_reflects_state
+PASSED tests/server/events/test_event_queue.py::test_close_with_immediate_true
+PASSED tests/server/events/test_event_queue.py::test_close_immediate_propagates_to_children
+PASSED tests/server/events/test_event_queue.py::test_clear_events_current_queue_only
+PASSED tests/server/events/test_event_queue.py::test_clear_events_with_children
+PASSED tests/server/events/test_event_queue.py::test_clear_events_empty_queue
+PASSED tests/server/events/test_event_queue.py::test_clear_events_closed_queue
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_init_default_dependencies
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_on_get_task_not_found
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_on_cancel_task_task_not_found
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_on_cancel_task_queue_tap_returns_none
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_on_cancel_task_cancels_running_agent
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_on_cancel_task_completes_during_cancellation
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_on_cancel_task_invalid_result_type
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_with_push_notification
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_with_push_notification_in_non_blocking_request
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_with_push_notification_no_existing_Task
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_no_result_from_aggregator
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_task_id_mismatch
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_non_blocking
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_interrupted_flow
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_stream_with_push_notification
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_stream_disconnect_then_resubscribe_receives_future_events
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_background_cleanup_task_is_tracked_and_cleared
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_stream_task_id_mismatch
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_cleanup_producer_task_id_not_in_running_agents
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_set_task_push_notification_config_no_notifier
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_set_task_push_notification_config_task_not_found
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_get_task_push_notification_config_no_store
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_get_task_push_notification_config_task_not_found
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_get_task_push_notification_config_info_not_found
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_get_task_push_notification_config_info_with_config
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_get_task_push_notification_config_info_with_config_no_id
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_on_resubscribe_to_task_task_not_found
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_on_resubscribe_to_task_queue_not_found
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_stream
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_list_task_push_notification_config_no_store
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_list_task_push_notification_config_task_not_found
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_list_no_task_push_notification_config_info
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_list_task_push_notification_config_info_with_config
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_list_task_push_notification_config_info_with_config_and_no_id
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_delete_task_push_notification_config_no_store
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_delete_task_push_notification_config_task_not_found
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_delete_no_task_push_notification_config_info
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_delete_task_push_notification_config_info_with_config
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_delete_task_push_notification_config_info_with_config_and_no_id
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_task_in_terminal_state[canceled]
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_task_in_terminal_state[completed]
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_task_in_terminal_state[failed]
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_task_in_terminal_state[rejected]
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_stream_task_in_terminal_state[canceled]
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_stream_task_in_terminal_state[completed]
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_stream_task_in_terminal_state[failed]
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_stream_task_in_terminal_state[rejected]
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_on_resubscribe_to_task_in_terminal_state[canceled]
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_on_resubscribe_to_task_in_terminal_state[completed]
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_on_resubscribe_to_task_in_terminal_state[failed]
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_on_resubscribe_to_task_in_terminal_state[rejected]
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_task_id_provided_but_task_not_found
+PASSED tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_stream_task_id_provided_but_task_not_found
+FAILED tests/server/events/test_event_queue.py::test_close_graceful_py313_waits_for_join_and_children
+FAILED tests/server/request_handlers/test_default_request_handler.py::test_on_message_send_stream_client_disconnect_triggers_background_cleanup_and_producer_continues
+FAILED tests/server/request_handlers/test_default_request_handler.py::test_disconnect_persists_final_task_to_store
+=================== 3 failed, 78 passed, 8 warnings in 3.98s ===================
+Updated 2 paths from b600d32
+SWE-rebench results:
+FAILED

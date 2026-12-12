@@ -1,0 +1,51 @@
+# TEST-ONLY routing policy. NOT the production policy.
+#
+# Purpose: allow exactly one controlled real-provider test that forces a
+# genuine strong -> cheap model switch inside Harbor, so the switch path can be
+# observed with real provider usage and cost.
+#
+# Production policy is policy/route-policy.yaml and is NOT modified. This file
+# differs from it in two ways only:
+#   1. ceiling_usd: 0.001 - the first real call costs more than this, so the
+#      documented ceiling rule fires on call 2 and pins the cheap tier. This
+#      is also a budget guard for the test (production: 2.00).
+#   2. the Claude -> Gemini transition also allows reason "continuation" -
+#      the switch would otherwise need a second user turn, which a
+#      one-instruction Harbor task cannot produce.
+# Floors, step-down (2 clean turns), step-up, latency gate, prices and models
+# are unchanged.
+
+engine: rule
+
+models:
+  strong: anthropic/claude-sonnet-5-5
+  cheap: google/gemini-3.1-flash-lite
+
+floors:
+  paths: [payments/, auth/]
+
+ceiling_usd: 0.001           # TEST budget guard (production: 2.00)
+step_down_clean_turns: 2
+step_up_same_region_edits: 3
+latency_gate:
+  p50_ms: 12000
+  p95_ms: 35000
+
+prices:
+  anthropic/claude-sonnet-5-5:
+    input: 2.00
+    cache_write_5m: 2.50
+    cache_write_1h: 10.00
+    cache_read: 0.10
+    output: 10.00
+  google/gemini-3.1-flash-lite:
+    input: 0.25
+    cache_write: 0.00
+    cache_read: 0.03
+    output: 1.50
+
+transitions:
+  "google/gemini-3.1-flash-lite":
+    "anthropic/claude-sonnet-5-5": [user, continuation, retry, direct]
+  "anthropic/claude-sonnet-5-5":
+    "google/gemini-3.1-flash-lite": [user, continuation]   # TEST: continuation added

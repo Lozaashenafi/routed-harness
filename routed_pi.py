@@ -53,15 +53,23 @@ class RoutedPi(Pi):
             shutil.copytree(repo_root, staged, ignore=UPLOAD_EXCLUDE)
             await environment.upload_dir(staged, "/tmp/copperline")
 
-        patch_script = '''python3 - <<'PY'
-import pathlib
-p = pathlib.Path('/tmp/copperline/plugin/router.ts')
-s = p.read_text()
-s = s.replace('process.env.ROUTE_POLICY_PATH ?? "policy/route-policy.yaml"', 'process.env.ROUTE_POLICY_PATH ?? "/tmp/copperline/policy/route-policy.yaml"')
-s = s.replace('process.env.ROUTE_TRACE_PATH ?? join("traces", "decisions.jsonl")', 'process.env.ROUTE_TRACE_PATH ?? "/tmp/copperline/traces/decisions.jsonl"')
-p.write_text(s)
-PY
-'''
+        # Production policy by default. A test run can point at a separate,
+        # clearly named policy file (for example harness/harbor-injection/).
+        policy_rel = os.environ.get("COPPERLINE_POLICY_REL", "policy/route-policy.yaml")
+        policy_in_container = f"/tmp/copperline/{policy_rel}"
+        trace_in_container = "/tmp/copperline/traces/decisions.jsonl"
+        patch_script = (
+            "python3 - <<'PY'\n"
+            "import pathlib\n"
+            "p = pathlib.Path('/tmp/copperline/plugin/router.ts')\n"
+            "s = p.read_text()\n"
+            "s = s.replace('process.env.ROUTE_POLICY_PATH ?? \"policy/route-policy.yaml\"', "
+            f"'process.env.ROUTE_POLICY_PATH ?? \"{policy_in_container}\"')\n"
+            "s = s.replace('process.env.ROUTE_TRACE_PATH ?? join(\"traces\", \"decisions.jsonl\")', "
+            f"'process.env.ROUTE_TRACE_PATH ?? \"{trace_in_container}\"')\n"
+            "p.write_text(s)\n"
+            "PY\n"
+        )
         await self.exec_as_agent(environment, command=patch_script)
 
         await self.exec_as_agent(
@@ -79,8 +87,8 @@ PY
         extra = dict(self._extra_env or {})
         extra.update(
             {
-                "ROUTE_POLICY_PATH": "/tmp/copperline/policy/route-policy.yaml",
-                "ROUTE_TRACE_PATH": "/tmp/copperline/traces/decisions.jsonl",
+                "ROUTE_POLICY_PATH": policy_in_container,
+                "ROUTE_TRACE_PATH": trace_in_container,
                 "ROUTE_ENGINE": os.environ.get("ROUTE_ENGINE", "rule"),
             }
         )
