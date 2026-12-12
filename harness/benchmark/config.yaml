@@ -1,0 +1,45 @@
+# Official 15-run evaluation: 5 held-out tasks x 3 configurations.
+#
+# All three configurations use the same agent class (RoutedPi), Pi 1.8.0 and
+# Harbor 0.28.0. A and B run the plugin in pinned mode (no routing), so the
+# provider rate limiter and usage accounting are identical to Best. Only the
+# model choice differs.
+#
+# This file is checked by preflight.py. It contains no results.
+
+schema_version: 1
+runs_per_task: 3
+tasks:
+  count: 5
+  ids_file: HELDOUT.md
+agent:
+  class: routed_pi:RoutedPi
+  model: routed/auto
+  pi_version: "1.8.0"
+  harbor_version: "0.28.0"
+policy: policy/route-policy.yaml
+rate_limit:
+  rpm: 12            # free tier is 15/min; stay below it
+  window_ms: 60000
+  state: runs/ratelimit/gemini.json
+
+configs:
+  A:
+    label: pinned-strong
+    route_disabled: true
+    pin_model: anthropic/claude-sonnet-5-5
+    expected_models:
+      - anthropic/claude-sonnet-5-5
+  B:
+    label: pinned-cheap
+    route_disabled: true
+    pin_model: google/gemini-3.1-flash-lite
+    expected_models:
+      - google/gemini-3.1-flash-lite
+  Best:
+    label: routed
+    route_disabled: false
+    pin_model: null
+    expected_models:
+      - anthropic/claude-sonnet-5-5
+      - google/gemini-3.1-flash-lite

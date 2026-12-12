@@ -80,8 +80,9 @@ Consequences, and these are the rules Stage 1 has to encode:
 5. Pi clamps thinking levels to the physical model: the router asked Gemini for
    `off` and the next request recorded `minimal`. A router level is a request.
 
-Still unobserved: a Gemini cache **hit** (prefixes were under the 4,096-token
-minimum), `reason=retry`, and `reason=direct`.
+Gemini cache **hits** are now observed (2026-12-12 initial-Gemini run:
+196,948 cache-read tokens, no write premium). Still unobserved: `reason=retry`
+and `reason=direct`.
 
 ## 2. Policy thresholds — PROPOSED, not agreed
 
@@ -138,7 +139,8 @@ directories: `/root/.pi/agent/extensions/copperline.ts` and
 `/tmp/harbor-pi-agent/extensions/copperline.ts`.
 
 After `super().run()`, it downloads `/tmp/copperline/traces/decisions.jsonl` to
-the trial's agent log directory.
+the trial's agent log directory. It also copies the shared Gemini rate-limit
+state file into the container before the run and back to the host afterwards.
 
 **Observed inside Harbor** (job `jobs/smoke-routed`, task
 `swe-rebench/a2aproject__a2a-python-472`, non-held-out):

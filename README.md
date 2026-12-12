@@ -53,3 +53,29 @@ harbor run -p <taskdir> --agent pi --model anthropic/claude-sonnet-5-5 \
 (Harbor's default install is `@latest`, which was 1.9.1 on 2026-12-11.)
 
 See `docs/PI_API_1.8.0.md` for the full API and price citation table.
+
+## Official 15-run evaluation
+
+Five held-out tasks from `HELDOUT.md` times three configurations: A (pinned
+Sonnet), B (pinned Gemini), and Best (routed). The matrix and the pinned
+models are in `harness/benchmark/config.yaml`.
+
+Check readiness first. This makes no API calls:
+
+```
+python3 harness/benchmark/preflight.py
+```
+
+Run one trial at a time (the shared rate-limit state is not safe for
+concurrent runs):
+
+```
+COPPERLINE_ALLOW_HELDOUT=1 ./harness/benchmark/run_config.sh \
+  Best nesquena__hermes-webui-330_interface runs/best-hermes
+```
+
+Repeat for A, B, and Best on all five tasks. Gemini calls are limited to 12 per
+minute by the plugin. A and B use the plugin in pinned mode, so the limiter and
+the usage accounting match Best.
+
+Do not set `COPPERLINE_ALLOW_HELDOUT=1` for development runs.

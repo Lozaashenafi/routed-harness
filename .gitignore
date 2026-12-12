@@ -11,6 +11,9 @@ harness/real-provider/out/
 node_modules/
 __pycache__/
 
+# provider rate-limit state (runtime, shared across runs)
+runs/ratelimit/
+
 # backup of root-owned plugin dir (unreadable placeholder)
 plugin.bak/
 node_modules/

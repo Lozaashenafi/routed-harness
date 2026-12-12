@@ -1,0 +1,33 @@
+Skipping image OS validation for hb__3fd5007c6fd79058b8f2abb271bcb0f4: docker inspect returned 1
+Running command: set -euo pipefail; curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.2/install.sh | env -u NODE_VERSION bash && export NVM_DIR="$HOME/.nvm" && \. "$NVM_DIR/nvm.sh" || true && command -v nvm &>/dev/null || { echo 'Error: NVM failed to load' >&2; exit 1; } && nvm install 22 && nvm alias default 22 && npm -v && npm install -g --ignore-scripts @earendil-works/pi-coding-agent@1.8.0 && pi --version
+Command outputs captured
+Running command: python3 - <<'PY'
+import pathlib
+p = pathlib.Path('/tmp/copperline/plugin/router.ts')
+s = p.read_text()
+s = s.replace('process.env.ROUTE_POLICY_PATH ?? "policy/route-policy.yaml"', 'process.env.ROUTE_POLICY_PATH ?? "/tmp/copperline/harness/harbor-injection/test-policy-initial-gemini.yaml"')
+s = s.replace('process.env.ROUTE_TRACE_PATH ?? join("traces", "decisions.jsonl")', 'process.env.ROUTE_TRACE_PATH ?? "/tmp/copperline/traces/decisions.jsonl"')
+p.write_text(s)
+PY
+
+Command outputs captured
+Running command: rm -f /tmp/copperline/traces/decisions.jsonl
+Command outputs captured
+Running command: mkdir -p /root/.pi/agent/extensions /tmp/harbor-pi-agent/extensions 2>/dev/null; ln -sf /tmp/copperline/plugin/router.ts /root/.pi/agent/extensions/copperline.ts; ln -sf /tmp/copperline/plugin/router.ts /tmp/harbor-pi-agent/extensions/copperline.ts
+Command outputs captured
+Running command: if [ -n "${ANTHROPIC_API_KEY:-}" ]; then echo ANTHROPIC_KEY_PRESENT; else echo ANTHROPIC_KEY_MISSING; fi; if [ -n "${GEMINI_API_KEY:-}" ]; then echo GEMINI_KEY_PRESENT; else echo GEMINI_KEY_MISSING; fi
+Command outputs captured
+Running command: pi_instruction_7c755f2dff7548389baf0ac6874dea94="$PI_INSTRUCTION_7C755F2DFF7548389BAF0AC6874DEA94"; unset PI_INSTRUCTION_7C755F2DFF7548389BAF0AC6874DEA94; . ~/.nvm/nvm.sh; mkdir -p /logs/agent/pi/sessions && { status=$(exec 3>&1; { printf "%s" "$pi_instruction_7c755f2dff7548389baf0ac6874dea94" | pi --print --mode json --session-dir /logs/agent/pi/sessions --model routed/auto 3>&- 2>&1; echo "$?" >&3; } | node -e 'const fs = require("node:fs");
+const lines = require("node:readline").createInterface({
+    input: process.stdin, crlfDelay: Infinity,
+});
+lines.on("line", line => {
+    let type;
+    try { type = JSON.parse(line)?.type; } catch { /* plain-text diagnostic */ }
+    if (type !== "message_update" && type !== "tool_execution_update") {
+        fs.writeFileSync(1, line + "\n");
+    }
+});' 3>&- > /logs/agent/pi.txt) || status=$?; if [ "$status" != 0 ]; then tail -c 8192 /logs/agent/pi.txt >&2; exit "${status:-1}"; fi; }
+Command outputs captured
+Wrote Pi trajectory to jobs/initial-gemini/2026-12-12__16-48-41/a2aproject__a2a-python-472__g7iE2F5/agent/trajectory.json
+Collecting main service artifacts

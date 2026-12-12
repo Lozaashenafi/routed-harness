@@ -1,0 +1,136 @@
+Harbor initial-Gemini run — OBSERVED 2026-12-12
+==============================================
+
+Goal: one controlled real-provider test of the router selecting Gemini
+3.1 Flash Lite on the FIRST request (empty history), with the history guard in
+place, and a check that each run writes a clean trace.
+
+Result: PASS for the routing, history and trace questions. Gemini returned 15
+real responses. Call 16 hit the provider's free-tier rate limit (HTTP 429), so
+the task did not finish and no benchmark score was earned.
+
+Task (NOT held out, tuning task, NOT a benchmark result):
+  swe-rebench/a2aproject__a2a-python-472
+
+Test policy (TEST ONLY, production policy untouched):
+  harness/harbor-injection/test-policy-initial-gemini.yaml
+  Only difference: step_down_clean_turns: 0, so the policy makes the cheap
+  tier legal from the first request. Floors, ceiling, step-up, transitions,
+  latency gate, prices and models are the same as production.
+
+Command (keys came from .env and are not printed here):
+  set -a; . ./.env; set +a
+  COPPERLINE_POLICY_REL=harness/harbor-injection/test-policy-initial-gemini.yaml \
+  PYTHONPATH=<repo>:<harbor site-packages> COPPERLINE_REPO_ROOT=<repo> \
+  harbor run -d swe-rebench/swe-rebench-leaderboard \
+    -t swe-rebench/a2aproject__a2a-python-472 \
+    -a routed_pi:RoutedPi -m routed/auto --ak version=1.8.0 \
+    --skip-credential-checks \
+    --ae ANTHROPIC_API_KEY="$ANTHROPIC_API_KEY" \
+    --ae GEMINI_API_KEY="$GEMINI_API_KEY" \
+    --agent-setup-timeout-multiplier 4 -o jobs/initial-gemini
+
+Versions: Harbor 0.28.0, Pi 1.8.0, Node v22.24.0 (agent_info.version).
+
+Run dir: jobs/initial-gemini/2026-12-12__16-48-41/
+Trial:   .../a2aproject__a2a-python-472__g7iE2F5/
+
+
+1. First request selected Gemini with empty history
+-----------------------------------------------
+Trace line 1 (13:54:41.764Z), straight from the router:
+
+  reason=user
+  proposed=google/gemini-3.1-flash-lite
+  final=google/gemini-3.1-flash-lite
+  appliedRules=[]
+  initialRequest=true
+  changed=false            (an initial selection is not a switch)
+  historyAllowed=true
+  historyUnsignedToolCalls=0
+  signals.currentModel=anthropic/claude-sonnet-5-5   (policy default, no switch)
+
+Pi log: [router] reason=user -> google/gemini-3.1-flash-lite effort=low rules=none
+
+2. Real Gemini responses
+------------------------
+15 calls returned a real answer from google/gemini-3.1-flash-lite, every one
+with a responseId and populated usage. First call:
+
+  responseId = I1Ida5rdBfnQvdIP5sLfkAM
+  api=google-generative-ai  provider=google  model=gemini-3.1-flash-lite
+  stopReason=toolUse  thinkingLevel=low
+  usage: input=2372, cacheRead=0, cacheWrite=0, output=134, cost=$0.000794
+  content: a bash toolCall with a thoughtSignature
+
+Calls 2..15 continued the same conversation; each toolCall carried a
+thoughtSignature and Gemini accepted it back. No history error occurred.
+
+3. Gemini cache hits are now observed
+-------------------------------------
+Calls 3..15 reported cacheRead > 0 (implicit cache), no cacheWrite. Totals:
+
+  input (uncached): 55,745
+  cache read:       196,948
+  cache write:            0
+  output:             9,120
+
+This closes the earlier "Gemini cache hit unobserved" gap. It also confirms
+Gemini's implicit cache has no write premium (cacheWrite stayed 0).
+
+4. Usage, cost and trace
+------------------------
+Harbor agent_result:
+  n_input_tokens  : 252,693   (55,745 uncached + 196,948 cache)
+  n_cache_tokens  : 196,948
+  n_output_tokens : 9,120
+  cost_usd        : 0.03253995
+  exception_info  : null
+  reward          : 0.0
+
+Router receipt at shutdown (exact match with Harbor):
+  {"modelMix":{"google/gemini-3.1-flash-lite":16},"switches":0,
+   "cost":0.032539950000000005,"input":55745,"cacheRead":196948,
+   "cacheWrite":0,"output":9120}
+
+The sum of the 16 per-message usage records is also $0.03253995.
+
+Trace file: agent/decisions.jsonl has 16 lines, all with timestamps between
+13:54:41 and 13:55:31 UTC. No line from an older run is present. The stale-line
+problem is fixed by excluding `traces` from the upload and deleting the
+container trace before the agent starts.
+
+5. The final call failed on a provider quota
+--------------------------------------------
+Call 16 returned HTTP 429:
+
+  "You exceeded your current quota ... generate_content_free_tier_requests,
+   limit: 15 ... RESOURCE_EXHAUSTED ... Please retry in 26.9s"
+  usage: input=0, output=0, cost=$0
+
+So this Gemini key is on the FREE TIER, with 15 requests per minute. The
+$0.03253995 is Pi's/Harbor's priced usage, not money charged to a paid plan.
+The agent stopped after this error (willRetry=false). No retry was made.
+
+Requirements check
+------------------
+1. Gemini selected on the initial request          PASS (trace line 1)
+2. Empty history allowed                            PASS (historyAllowed=true)
+3. Real Gemini response                             PASS (15 responses)
+4. Actual provider usage recorded                   PASS (Harbor = receipt)
+5. Trace records Gemini correctly                   PASS (16/16 lines)
+6. Clean, run-specific trace                        PASS (no stale lines)
+7. Claude tool history to Gemini blocked safely     Mock tests only (no real
+   mid-turn switch was run; the guard is covered by unit and mock tests)
+8. Production policy unchanged                      PASS
+
+Cost: $0.03253995 on the free tier (no charge). The approved cap was $0.50.
+
+Do not retry this run. The free-tier limit is a new constraint for the 15-run
+benchmark: 15 requests per minute per model.
+
+FOLLOW-UP (2026-12-12): the exact 429 body is preserved in
+OBSERVED-2026-12-12-429.txt. A sliding-window limiter now targets 12 Gemini
+requests per minute (src/rate/limiter.ts). It delays a call instead of
+dropping it, and routed_pi.py shares its state across consecutive runs. The
+limiter is unit and mock tested; it was not exercised in a real Harbor run.

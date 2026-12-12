@@ -15,11 +15,13 @@ INSTALL_RETRY_SLEEP_SEC = 20
 
 # Never upload secrets or heavy build output into the task container.
 # node_modules stays: the policy loader imports the `yaml` package at load time.
+# traces is excluded so a run can never inherit decisions.jsonl from the host.
 UPLOAD_EXCLUDE = shutil.ignore_patterns(
     ".env",
     ".git",
     "jobs",
     "runs",
+    "traces",
     "__pycache__",
     ".venv",
 )
@@ -72,6 +74,37 @@ class RoutedPi(Pi):
         )
         await self.exec_as_agent(environment, command=patch_script)
 
+        # A run-specific trace file: remove any stale file before the agent runs.
+        # The upload already excludes traces; this is a second guard.
+        await self.exec_as_agent(
+            environment,
+            command=(
+                "rm -f /tmp/copperline/traces/decisions.jsonl && "
+                "test ! -e /tmp/copperline/traces/decisions.jsonl && echo TRACE_CLEAN"
+            ),
+        )
+
+        # Provider rate-limit state is shared across consecutive Harbor runs.
+        # The host file is copied in before the run and copied back afterwards.
+        rate_state_rel = os.environ.get(
+            "COPPERLINE_RATE_STATE", "runs/ratelimit/gemini.json"
+        )
+        host_rate_state = Path(rate_state_rel)
+        if not host_rate_state.is_absolute():
+            host_rate_state = Path(repo_root) / host_rate_state
+        rate_state_in_container = "/tmp/copperline/runs/ratelimit/gemini.json"
+        await self.exec_as_agent(
+            environment,
+            command="mkdir -p /tmp/copperline/runs/ratelimit",
+        )
+        if host_rate_state.exists():
+            try:
+                await environment.upload_file(
+                    host_rate_state, rate_state_in_container
+                )
+            except Exception as exc:
+                print(f"[routed_pi] rate state upload failed: {exc}")
+
         await self.exec_as_agent(
             environment,
             command=(
@@ -89,6 +122,8 @@ class RoutedPi(Pi):
             {
                 "ROUTE_POLICY_PATH": policy_in_container,
                 "ROUTE_TRACE_PATH": trace_in_container,
+                "ROUTE_RATE_STATE_PATH": rate_state_in_container,
+                "ROUTE_RATE_LIMIT_RPM": os.environ.get("ROUTE_RATE_LIMIT_RPM", "12"),
                 "ROUTE_ENGINE": os.environ.get("ROUTE_ENGINE", "rule"),
             }
         )
@@ -102,12 +137,20 @@ class RoutedPi(Pi):
             ),
         )
 
-        await super().run(instruction, environment, context)
-
         try:
-            await environment.download_file(
-                "/tmp/copperline/traces/decisions.jsonl",
-                self.logs_dir / "decisions.jsonl",
-            )
-        except Exception:
-            pass
+            await super().run(instruction, environment, context)
+        finally:
+            try:
+                await environment.download_file(
+                    "/tmp/copperline/traces/decisions.jsonl",
+                    self.logs_dir / "decisions.jsonl",
+                )
+            except Exception:
+                pass
+            try:
+                host_rate_state.parent.mkdir(parents=True, exist_ok=True)
+                await environment.download_file(
+                    rate_state_in_container, host_rate_state
+                )
+            except Exception as exc:
+                print(f"[routed_pi] rate state download failed: {exc}")

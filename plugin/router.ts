@@ -5,6 +5,8 @@ import { loadPolicy } from "../src/policy/loader.ts";
 import { evaluatePolicy } from "../src/policy/evaluator.ts";
 import { createEngine } from "../src/engines/registry.ts";
 import { estimateSwitchCost } from "../src/cost/estimator.ts";
+import { historyCompatibleWithTarget } from "../src/policy/history.ts";
+import { ProviderRateLimiter } from "../src/rate/limiter.ts";
 import type { Signals } from "../src/engines/types.ts";
 
 interface RouterState {
@@ -70,11 +72,18 @@ export default function (pi: ExtensionAPI) {
   const engineName = (process.env.ROUTE_ENGINE as any) ?? policy.engine ?? "rule";
   const engine = createEngine(engineName);
   const tracePath = process.env.ROUTE_TRACE_PATH ?? join("traces", "decisions.jsonl");
+  const rateLimitRpm = Number(process.env.ROUTE_RATE_LIMIT_RPM ?? "12");
+  const rateLimitWindowMs = Number(process.env.ROUTE_RATE_WINDOW_MS ?? "60000");
+  const limiter = new ProviderRateLimiter({
+    maxRequests: Number.isFinite(rateLimitRpm) && rateLimitRpm > 0 ? rateLimitRpm : 12,
+    windowMs: Number.isFinite(rateLimitWindowMs) && rateLimitWindowMs > 0 ? rateLimitWindowMs : 60_000,
+    statePath: process.env.ROUTE_RATE_STATE_PATH,
+  });
 
   let state: RouterState = defaultState();
   if (process.env.ROUTE_DISABLED === "1") {
     state.disabled = true;
-    state.pinnedModel = policy.models.strong;
+    state.pinnedModel = process.env.ROUTE_PIN_MODEL ?? policy.models.strong;
   }
 
   function trace(obj: unknown) {
@@ -128,18 +137,37 @@ export default function (pi: ExtensionAPI) {
     id: "auto",
     name: "Routed Auto",
     thinkingLevels: ["off", "minimal", "low", "medium", "high", "xhigh", "max"],
-    route(request: any, ctx: any) {
+    async route(request: any, ctx: any) {
       if (request?.state && typeof request.state === "object") {
         state = { ...defaultState(), ...request.state };
       }
 
-      // Disabled: pin model, no routing.
+      // Disabled: pin one physical model, no routing. The Gemini rate limiter
+      // still applies so Config B respects the same provider quota.
       if (state.disabled) {
         const pinned = state.pinnedModel ?? policy.models.strong;
         const [p, i] = splitModel(pinned);
         const m = ctx.modelRegistry.find(p, i);
         if (!m) throw new Error(`router: no model ${pinned}`);
+        const rateLimitWaitMs = p === "google" ? await limiter.acquire(p) : 0;
+        state.currentProvider = p;
+        state.currentId = i;
         state.modelMix[pinned] = (state.modelMix[pinned] ?? 0) + 1;
+        state.lastDecision = { model: pinned, effort: "medium", ts: new Date().toISOString() };
+        trace({
+          ts: state.lastDecision.ts,
+          reason: request?.reason,
+          engine: "pinned",
+          proposed: pinned,
+          final: pinned,
+          effort: "medium",
+          appliedRules: [],
+          changed: false,
+          approved: true,
+          initialRequest: !request?.previous?.model,
+          historyAllowed: true,
+          rateLimitWaitMs,
+        });
         return { model: m, thinkingLevel: "medium" as any, state };
       }
 
@@ -206,10 +234,24 @@ export default function (pi: ExtensionAPI) {
         sameRegionEdits: state.repeatedEdits,
       });
 
-      const finalModel = decision.finalModel;
+      // Cross-provider history guard: Gemini cannot accept a latest assistant
+      // turn of unsigned tool calls. Block the switch and keep the current
+      // model. History is never edited or discarded.
+      const isInitialRequest = !request?.previous?.model && !state.currentProvider;
+      const historyCheck = historyCompatibleWithTarget(request?.messages, decision.finalModel);
+      const appliedRules = [...decision.appliedRules];
+      let finalModel = decision.finalModel;
+      if (!historyCheck.allowed) {
+        appliedRules.push("cross_provider_history");
+        finalModel = currentPolicyModel;
+      }
+
       const [prov, id] = splitModel(finalModel);
       const model = ctx.modelRegistry.find(prov, id);
       if (!model) throw new Error(`router: no model ${finalModel}`);
+
+      // Provider-level rate limit. Delays the call; never drops it.
+      const rateLimitWaitMs = prov === "google" ? await limiter.acquire(prov) : 0;
 
       const thinkingLevel =
         rec.effort === "high" ? "high" : rec.effort === "medium" ? "medium" : "low";
@@ -222,9 +264,14 @@ export default function (pi: ExtensionAPI) {
         final: finalModel,
         effort: thinkingLevel,
         engineOutput: { model: rec.model, effort: rec.effort, reason: rec.reason, confidence: rec.confidence },
-        appliedRules: decision.appliedRules,
-        changed: decision.changed,
-        approved: decision.allowed,
+        appliedRules,
+        changed: isInitialRequest ? false : finalModel !== currentPolicyModel,
+        approved: appliedRules.length === 0,
+        initialRequest: isInitialRequest,
+        historyAllowed: historyCheck.allowed,
+        historyBlockedBy: historyCheck.blockedBy,
+        historyUnsignedToolCalls: historyCheck.unsignedToolCalls,
+        rateLimitWaitMs,
         estimatedStayCost: est.stay.cost,
         estimatedSwitchCost: est.switch.cost,
         estimatedDelta: est.delta,
@@ -235,12 +282,13 @@ export default function (pi: ExtensionAPI) {
       state.lastDecision = { model: finalModel, effort: thinkingLevel, ts: record.ts };
       state.currentProvider = prov;
       state.currentId = id;
-      if (decision.changed) state.switchCount += 1;
+      if (!isInitialRequest && finalModel !== currentPolicyModel) state.switchCount += 1;
       state.modelMix[finalModel] = (state.modelMix[finalModel] ?? 0) + 1;
       trace(record);
 
       console.error(
-        `[router] reason=${request?.reason} -> ${finalModel} effort=${thinkingLevel} rules=${decision.appliedRules.join(",") || "none"}`,
+        `[router] reason=${request?.reason} -> ${finalModel} effort=${thinkingLevel} rules=${appliedRules.join(",") || "none"}` +
+          (rateLimitWaitMs > 0 ? ` rateWaitMs=${rateLimitWaitMs}` : ""),
       );
 
       return { model, thinkingLevel: thinkingLevel as any, state };

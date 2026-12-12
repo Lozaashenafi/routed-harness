@@ -1,0 +1,848 @@
+{
+  "schema_version": "ATIF-v1.7",
+  "session_id": "01a26a88-c6e7-7174-8e51-7dd03714cd75",
+  "agent": {
+    "name": "pi",
+    "version": "1.8.0",
+    "model_name": "routed/auto"
+  },
+  "steps": [
+    {
+      "step_id": 1,
+      "timestamp": "2026-12-12T13:54:41.760Z",
+      "source": "user",
+      "message": "[Bug]: Task state is not persisted to TaskStore after client disconnect\n### What happened?\n\nWhen the client-side connection is terminated, the `EventConsumer` stops processing. As a result, any changes to the task state after the disconnection are not persisted to the `TaskStore`. The task itself continues running in the background, but its updated state is no longer reflected in the `TaskStore`.\n\nThis issue was previously reported in [this comment](https://github.com/a2aproject/a2a-python/issues/296#issuecomment-3243967253), but the parent issue was closed following a pull request merge.\n\n## Steps to Reproduce\n\nTo reproduce the issue, edit `a2a-samples/samples/python/agents/helloworld` as follows:\n\nUpdate a2a-sdk to the latest commit of main branch (8c59545fc1e62faec7e81b4ead015a510765d701)\n\nImplement `HelloWorldAgentExecuter.execute`:\n\n```python\nfrom a2a.server.tasks import TaskUpdater\nfrom a2a.utils import new_task\n\ntask = new_task(context.message)\nupdater = TaskUpdater(event_queue, task.id, task.context_id)\nawait updater.start_work()\nawait asyncio.sleep(5)\nresult = await self.agent.invoke()\nawait updater.complete(new_agent_text_message(result))\n```\n\nAdd the following logger setup in `__main__.py`:\n\n```python\ntask_store_logger = logging.getLogger('a2a.server.tasks.inmemory_task_store')\ntask_store_logger.setLevel(logging.DEBUG)\ntask_store_logger.addHandler(logging.StreamHandler(sys.stdout))\n```\n\n## Normal case\n\nSend a request using the following curl command:\n\n```\ncurl -X POST \\\n    -i -s \\\n    --header \"Content-Type: application/json\" \\\n    --data \"{\\\"jsonrpc\\\":\\\"2.0\\\",\\\"id\\\":1,\\\"method\\\":\\\"message/stream\\\",\\\"params\\\":{\\\"message\\\":{\\\"role\\\":\\\"user\\\",\\\"parts\\\":[{\\\"kind\\\":\\\"text\\\",\\\"text\\\":\\\"\u30c6\u30b9\u30c8\u30e1\u30c3\u30bb\u30fc\u30b8\\\"}],\\\"messageId\\\":\\\"some-id\\\"}}}\" \\\n    http://localhost:9999/\n```\n\nA normal run (without disconnection) produces logs like:\n\n```\nAttempting to get task with id: 42b2b321-37d9-4764-921c-2d2d0237be78\nTask 42b2b321-37d9-4764-921c-2d2d0237be78 not found in store.\nTask 42b2b321-37d9-4764-921c-2d2d0237be78 saved successfully.\nTask 42b2b321-37d9-4764-921c-2d2d0237be78 saved successfully.\nTask 42b2b321-37d9-4764-921c-2d2d0237be78 saved successfully.\n```\n\n## Problematic case\n\nSend the same request but cancel it by pressing `Ctrl + C`.\n\nIn this case, the last \u201csaved successfully\u201d log line is missing:\n\n```\nAttempting to get task with id: 42b2b321-37d9-4764-921c-2d2d0237be78\nTask 42b2b321-37d9-4764-921c-2d2d0237be78 not found in store.\nTask 42b2b321-37d9-4764-921c-2d2d0237be78 saved successfully.\nTask 42b2b321-37d9-4764-921c-2d2d0237be78 saved successfully.\n```\n\nThis shows that the call to `updater.complete` was not persisted.\n\n**Summary of the issue:**\n\nWhen the client disconnects, the `EventConsumer` stops, and subsequent state updates are no longer persisted by the `TaskManager`. This causes the actual progress of the task and the persisted state to diverge after a disconnect.\n\n### Relevant log output\n\n```shell\n\n```\n\n### Code of Conduct\n\n- [x] I agree to follow this project's Code of Conduct",
+      "extra": {
+        "pi_event_id": "2ec8f7a6",
+        "pi_parent_id": "564b4fb0"
+      }
+    },
+    {
+      "step_id": 2,
+      "timestamp": "2026-12-12T13:54:44.577Z",
+      "source": "agent",
+      "model_name": "routed/auto",
+      "message": "",
+      "tool_calls": [
+        {
+          "tool_call_id": "call_11888134063985648380",
+          "function_name": "bash",
+          "arguments": {
+            "timeout": 10,
+            "command": "find . -maxdepth 4 -name \"*task*\"\nfind . -maxdepth 4 -name \"*event*\""
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "call_11888134063985648380",
+            "content": "./proc/sys/kernel/hung_task_all_cpu_backtrace\n./proc/sys/kernel/hung_task_check_count\n./proc/sys/kernel/hung_task_check_interval_secs\n./proc/sys/kernel/hung_task_detect_count\n./proc/sys/kernel/hung_task_panic\n./proc/sys/kernel/hung_task_sys_info\n./proc/sys/kernel/hung_task_timeout_secs\n./proc/sys/kernel/hung_task_warnings\n./proc/sys/kernel/task_delayacct\n./proc/sys/vm/oom_dump_tasks\n./proc/sys/vm/oom_kill_allocating_task\n./proc/1/task\n./proc/7/task\n./proc/844/task\n./proc/1063/task\n./proc/1064/task\n./proc/1065/task\n./proc/1067/task\n./proc/1085/task\n./proc/1086/task\n./sys/kernel/slab/task_delay_info\n./sys/kernel/slab/task_struct\n./sys/kernel/slab/taskstats\n./sys/kernel/slab/task_group\n./usr/include/linux/taskstats.h\n./usr/bin/taskset\n./testbed/tests/server/tasks\n./testbed/tests/client/test_client_task_manager.py\n./testbed/tests/utils/test_task.py\n./proc/sys/kernel/perf_event_max_contexts_per_stack\n./proc/sys/kernel/perf_event_max_sample_rate\n./proc/sys/kernel/perf_event_max_stack\n./proc/sys/kernel/perf_event_mlock_kb\n./proc/sys/kernel/perf_event_paranoid\n./proc/sys/kernel/user_events_max\n./sys/kernel/uevent_seqnum\n./sys/kernel/btf/snd_seq_midi_event\n./sys/kernel/slab/fanotify_mnt_event\n./sys/kernel/slab/eventpoll_epi\n./sys/kernel/slab/fanotify_path_event\n./sys/kernel/slab/ftrace_event_field\n./sys/kernel/slab/user_event_enabler_fault\n./sys/kernel/slab/perf_event\n./sys/kernel/slab/dm_uevent\n./sys/kernel/slab/eventpoll_pwq\n./sys/kernel/slab/fanotify_fid_event\n./sys/kernel/slab/trace_event_file\n./sys/kernel/slab/fanotify_perm_event\n./sys/kernel/uevent_helper\n./sys/class/devfreq-event\n./sys/class/input/event17\n./sys/class/input/event9\n./sys/class/input/event15\n./sys/class/input/event7\n./sys/class/input/event13\n./sys/class/input/event5\n./sys/class/input/event11\n./sys/class/input/event3\n./sys/class/input/event1\n./sys/class/input/event18\n./sys/class/input/event16\n./sys/class/input/event8\n./sys/class/input/event14\n./sys/class/input/event6\n./sys/class/input/event12\n./sys/class/input/event4\n./sys/class/input/event10\n./sys/class/input/event2\n./sys/class/input/event0\n./sys/devices/isa/uevent\n./sys/devices/software/uevent\n./sys/devices/software/perf_event_mux_interval_ms\n./sys/devices/pnp0/uevent\n./sys/devices/platform/uevent\n./sys/devices/power/uevent\n./sys/devices/power/perf_event_mux_interval_ms\n./sys/devices/power/events\n./sys/devices/uprobe/uevent\n./sys/devices/uprobe/perf_event_mux_interval_ms\n./sys/devices/uncore_imc/uevent\n./sys/devices/uncore_imc/perf_event_mux_interval_ms\n./sys/devices/uncore_imc/events\n./sys/devices/cpu/uevent\n./sys/devices/cpu/perf_event_mux_interval_ms\n./sys/devices/cpu/events\n./sys/devices/pci0000:00/uevent\n./sys/devices/cstate_core/uevent\n./sys/devices/cstate_core/perf_event_mux_interval_ms\n./sys/devices/cstate_core/events\n./sys/devices/uncore_cbox_2/uevent\n./sys/devices/uncore_cbox_2/perf_event_mux_interval_ms\n./sys/devices/uncore_cbox_2/events\n./sys/devices/system/clockevents\n./sys/devices/breakpoint/uevent\n./sys/devices/breakpoint/perf_event_mux_interval_ms\n./sys/devices/uncore_cbox_0/uevent\n./sys/devices/uncore_cbox_0/perf_event_mux_interval_ms\n./sys/devices/uncore_cbox_0/events\n./sys/devices/tracepoint/uevent\n./sys/devices/tracepoint/perf_event_mux_interval_ms\n./sys/devices/cstate_pkg/uevent\n./sys/devices/cstate_pkg/perf_event_mux_interval_ms\n./sys/devices/cstate_pkg/events\n./sys/devices/uncore_arb/uevent\n./sys/devices/uncore_arb/perf_event_mux_interval_ms\n./sys/devices/kprobe/uevent\n./sys/devices/kprobe/perf_event_mux_interval_ms\n./sys/devices/i915/uevent\n./sys/devices/i915/perf_event_mux_interval_ms\n./sys/devices/i915/events\n./sys/devices/LNXSYSTM:00/uevent\n./sys/devices/faux/uevent\n./sys/devices/msr/uevent\n./sys/devices/msr/perf_event_mux_interval_ms\n./sys/devices/msr/events\n./sys/devices/uncore_cbox_3/uevent\n./sys/devices/uncore_cbox_3/perf_event_mux_interval_ms\n./sys/devices/uncore_cbox_3/events\n./sys/devices/intel_pt/uevent\n./sys/devices/intel_pt/perf_event_mux_interval_ms\n./sys/devices/uncore_cbox_1/uevent\n./sys/devices/uncore_cbox_1/perf_event_mux_interval_ms\n./sys/devices/uncore_cbox_1/events\n./sys/fs/cgroup/misc.events\n./sys/fs/cgroup/cgroup.events\n./sys/fs/cgroup/memory.events\n./sys/fs/cgroup/memory.events.local\n./sys/fs/cgroup/memory.swap.events\n./sys/fs/cgroup/pids.events\n./sys/fs/cgroup/hugetlb.1GB.events.local\n./sys/fs/cgroup/hugetlb.2MB.events\n./sys/fs/cgroup/hugetlb.2MB.events.local\n./sys/fs/cgroup/pids.events.local\n./sys/fs/cgroup/hugetlb.1GB.events\n./sys/fs/cgroup/misc.events.local\n./sys/bus/isa/uevent\n./sys/bus/snd_seq/uevent\n./sys/bus/xen/uevent\n./sys/bus/serio/uevent\n./sys/bus/hdaudio/uevent\n./sys/bus/gpio/uevent\n./sys/bus/nd/uevent\n./sys/bus/serial-base/uevent\n./sys/bus/regulator/uevent\n./sys/bus/platform/uevent\n./sys/bus/pci-epf/uevent\n./sys/bus/pci/uevent\n./sys/bus/xen-backend/uevent\n./sys/bus/soc/uevent\n./sys/bus/cpu/uevent\n./sys/bus/mei/uevent\n./sys/bus/machinecheck/uevent\n./sys/bus/dax/uevent\n./sys/bus/vme/uevent\n./sys/bus/parport/uevent\n./sys/bus/mmc/uevent\n./sys/bus/scsi/uevent\n./sys/bus/mdio_bus/uevent\n./sys/bus/spi/uevent\n./sys/bus/hid/uevent\n./sys/bus/edac/uevent\n./sys/bus/pci_express/uevent\n./sys/bus/pnp/uevent\n./sys/bus/auxiliary/uevent\n./sys/bus/typec/uevent\n./sys/bus/container/uevent\n./sys/bus/clockevents\n./sys/bus/clockevents/uevent\n./sys/bus/rapidio/uevent\n./sys/bus/usb/uevent\n./sys/bus/event_source\n./sys/bus/event_source/uevent\n./sys/bus/media/uevent\n./sys/bus/nvmem/uevent\n./sys/bus/sdio/uevent\n./sys/bus/cec/uevent\n./sys/bus/mipi-dsi/uevent\n./sys/bus/thunderbolt/uevent\n./sys/bus/memory_tiering/uevent\n./sys/bus/serial/uevent\n./sys/bus/faux/uevent\n./sys/bus/ac97/uevent\n./sys/bus/soundwire/uevent\n./sys/bus/wmi/uevent\n./sys/bus/acpi/uevent\n./sys/bus/clocksource/uevent\n./sys/bus/node/uevent\n./sys/bus/virtio/uevent\n./sys/bus/workqueue/uevent\n./sys/bus/i2c/uevent\n./sys/bus/memory/uevent\n./sys/module/intel_uncore_frequency/uevent\n./sys/module/parport_pc/uevent\n./sys/module/thermal/uevent\n./sys/module/efi_pstore/uevent\n./sys/module/snd_ctl_led/uevent\n./sys/module/snd_hda_codec_generic/uevent\n./sys/module/cpuidle/uevent\n./sys/module/cryptomgr/uevent\n./sys/module/coretemp/uevent\n./sys/module/tpm_tis/uevent\n./sys/module/dns_resolver/uevent\n./sys/module/firmware_attributes_class/uevent\n./sys/module/spurious/uevent\n./sys/module/ac97_bus/uevent\n./sys/module/edac_core/uevent\n./sys/module/crc8/uevent\n./sys/module/ata_piix/uevent\n./sys/module/xt_conntrack/uevent\n./sys/module/battery/uevent\n./sys/module/vt/uevent\n./sys/module/videodev/uevent\n./sys/module/sched_ext/uevent\n./sys/module/nf_conntrack/uevent\n./sys/module/snd_seq/uevent\n./sys/module/processor_thermal_power_floor/uevent\n./sys/module/via_agp/uevent\n./sys/module/snd_hda_codec_conexant/uevent\n./sys/module/tcp_cubic/uevent\n./sys/module/virtio_mmio/uevent\n./sys/module/nmi_backtrace/uevent\n./sys/module/hp_wmi/uevent\n./sys/module/lp/uevent\n./sys/module/snd_seq_midi/uevent\n./sys/module/irqbypass/uevent\n./sys/module/xhci_hcd/uevent\n./sys/module/xen/uevent\n./sys/module/8250/uevent\n./sys/module/video/uevent\n./sys/module/snd_soc_acpi_intel_sdca_quirks/uevent\n./sys/module/i2c_hid/uevent\n./sys/module/btrtl/uevent\n./sys/module/kfence/uevent\n./sys/module/md_mod/uevent\n./sys/module/shpchp/uevent\n./sys/module/kgdboc/uevent\n./sys/module/dma_heap/uevent\n./sys/module/nfnetlink/uevent\n./sys/module/i2c_mux/uevent\n./sys/module/soundcore/uevent\n./sys/module/int3403_thermal/uevent\n./sys/module/pcieportdrv/uevent\n./sys/module/8250_mid/uevent\n./sys/module/srcutree/uevent\n./sys/module/rcupdate/uevent\n./sys/module/int340x_thermal_zone/uevent\n./sys/module/snd_sof_intel_hda_sdw_bpt/uevent\n./sys/module/snd_seq_device/uevent\n./sys/module/xen_blkfront/uevent\n./sys/module/platform_pci/uevent\n./sys/module/random/uevent\n./sys/module/rtc_cmos/uevent\n./sys/module/input_leds/uevent\n./sys/module/intel_scu_pcidrv/uevent\n./sys/module/intel_pch_thermal/uevent\n./sys/module/snd_soc_avs/uevent\n./sys/module/snd_hda_codec_hdmi/uevent\n./sys/module/intel_wmi_thunderbolt/uevent\n./sys/module/snd_soc_hda_codec/uevent\n./sys/module/haltpoll/uevent\n./sys/module/imsttfb/uevent\n./sys/module/snd_hwdep/uevent\n./sys/module/nf_nat/uevent\n./sys/module/drm_kms_helper/uevent\n./sys/module/processor_thermal_device_pci_legacy/uevent\n./sys/module/bridge/uevent\n./sys/module/xen_acpi_processor/uevent\n./sys/module/nft_compat/uevent\n./sys/module/device_hmem/uevent\n./sys/module/processor_thermal_wt_req/uevent\n./sys/module/pstore/uevent\n./sys/module/sysrq/uevent\n./sys/module/intel_agp/uevent\n./sys/module/ehci_pci/uevent\n./sys/module/acpi_cpufreq/uevent\n./sys/module/snd_intel_sdw_acpi/uevent\n./sys/module/overlay/uevent\n./sys/module/rc_core/uevent\n./sys/module/virtio_scsi/uevent\n./sys/module/dmi_sysfs/uevent\n./sys/module/processor/uevent\n./sys/module/platform_temperature_control/uevent\n./sys/module/intel_vsec/uevent\n./sys/module/scsi_mod/uevent\n./sys/module/videobuf2_vmalloc/uevent\n./sys/module/kernel/uevent\n./sys/module/ccm/uevent\n./sys/module/page_alloc/uevent\n./sys/module/algif_hash/uevent\n./sys/module/hp_bioscfg/uevent\n./sys/module/snd_hda_intel/uevent\n./sys/module/iwlmvm/uevent\n./sys/module/xt_tcpudp/uevent\n./sys/module/mousedev/uevent\n./sys/module/snd_sof_xtensa_dsp/uevent\n./sys/module/nf_defrag_ipv6/uevent\n./sys/module/nvme_keyring/uevent\n./sys/module/processor_thermal_rfim/uevent\n./sys/module/veth/uevent\n./sys/module/pciehp/uevent\n./sys/module/pci_hotplug/uevent\n./sys/module/gpiolib_acpi/uevent\n./sys/module/sch_fq_codel/uevent\n./sys/module/hid_multitouch/uevent\n./sys/module/i2c_algo_bit/uevent\n./sys/module/ppp_generic/uevent\n./sys/module/hibernate/uevent\n./sys/module/mei_hdcp/uevent\n./sys/module/snd_sof_pci/uevent\n./sys/module/nvme/uevent\n./sys/module/mei/uevent\n./sys/module/btmtk/uevent\n./sys/module/xt_addrtype/uevent\n./sys/module/mac_hid/uevent\n./sys/module/wireless_hotkey/uevent\n./sys/module/snd_hda_ext_core/uevent\n./sys/module/snd_hda_codec/uevent\n./sys/module/soundwire_intel/uevent\n./sys/module/x86_pkg_temp_thermal/uevent\n./sys/module/intel_uncore/uevent\n./sys/module/dynamic_debug/uevent\n./sys/module/pcc_cpufreq/uevent\n./sys/module/snd_sof/uevent\n./sys/module/nf_defrag_ipv4/uevent\n./sys/module/snd_soc_acpi_intel_match/uevent\n./sys/module/intel_rapl_msr/uevent\n./sys/module/iosf_mbi/uevent\n./sys/module/ata_generic/uevent\n./sys/module/intel_idle/uevent\n./sys/module/videobuf2_v4l2/uevent\n./sys/module/parport/uevent\n./sys/module/xt_nat/uevent\n./sys/module/keyboard/uevent\n./sys/module/zswap/uevent\n./sys/module/int3400_thermal/uevent\n./sys/module/8250_pci/uevent\n./sys/module/ppdev/uevent\n./sys/module/cmac/uevent\n./sys/module/drm_display_helper/uevent\n./sys/module/intel_uncore_frequency_common/uevent\n./sys/module/algif_skcipher/uevent\n./sys/module/ee1004/uevent\n./sys/module/memory_hotplug/uevent\n./sys/module/intel_cstate/uevent\n./sys/module/virtio_pci_modern_dev/uevent\n./sys/module/snd_soc_sdca/uevent\n./sys/module/tpm_crb/uevent\n./sys/module/intel_lpss_pci/uevent\n./sys/module/xfrm_algo/uevent\n./sys/module/intel_pmc_ssram_telemetry/uevent\n./sys/module/serio_raw/uevent\n./sys/module/snd_timer/uevent\n./sys/module/fb/uevent\n./sys/module/mei_pxp/uevent\n./sys/module/page_reporting/uevent\n./sys/module/octep_hp/uevent\n./sys/module/nvme_auth/uevent\n./sys/module/hid/uevent\n./sys/module/netpoll/uevent\n./sys/module/apparmor/uevent\n./sys/module/snd_sof_intel_hda_common/uevent\n./sys/module/intel_lpss/uevent\n./sys/module/usbcore/uevent\n./sys/module/sparse_keymap/uevent\n./sys/module/udmabuf/uevent\n./sys/module/snd_hrtimer/uevent\n./sys/module/snd_intel_dspcfg/uevent\n./sys/module/amd64_agp/uevent\n./sys/module/ghash_clmulni_intel/uevent\n./sys/module/blk_cgroup/uevent\n./sys/module/nvme_core/uevent\n./sys/module/edd/uevent\n./sys/module/pcie_aspm/uevent\n./sys/module/acpi_pad/uevent\n./sys/module/secretmem/uevent\n./sys/module/libnvdimm/uevent\n./sys/module/rfkill/uevent\n./sys/module/btintel/uevent\n./sys/module/typec/uevent\n./sys/module/joydev/uevent\n./sys/module/af_alg/uevent\n./sys/module/intel_powerclamp/uevent\n./sys/module/snd_compress/uevent\n./sys/module/cpufreq/uevent\n./sys/module/xen_netfront/uevent\n./sys/module/xt_set/uevent\n./sys/module/drm_buddy/uevent\n./sys/module/uvcvideo/uevent\n./sys/module/ehci_hcd/uevent\n./sys/module/nls_iso8859_1/uevent\n./sys/module/ipv6/uevent\n./sys/module/snd_soc_sdw_utils/uevent\n./sys/module/i2c_smbus/uevent\n./sys/module/atkbd/uevent\n./sys/module/bluetooth/uevent\n./sys/module/hid_generic/uevent\n./sys/module/intel_pmc_core/uevent\n./sys/module/processor_thermal_rapl/uevent\n./sys/module/snd_soc_hdac_hda/uevent\n./sys/module/slab_common/uevent\n./sys/module/wmi_bmof/uevent\n./sys/module/suspend/uevent\n./sys/module/hkdf/uevent\n./sys/module/btbcm/uevent\n./sys/module/pata_sis/uevent\n./sys/module/autofs4/uevent\n./sys/module/snd_sof_intel_hda_mlink/uevent\n./sys/module/libarc4/uevent\n./sys/module/snd_seq_midi_event\n./sys/module/snd_seq_midi_event/uevent\n./sys/module/fuse/uevent\n./sys/module/snd_sof_intel_hda_generic/uevent\n./sys/module/mei_me/uevent\n./sys/module/acpiphp/uevent\n./sys/module/nf_conntrack_netlink/uevent\n./sys/module/iwlwifi/uevent\n./sys/module/nf_tables/uevent\n./sys/module/typec_ucsi/uevent\n./sys/module/videobuf2_common/uevent\n./sys/module/bnep/uevent\n./sys/module/intel_pmc_core_pltdrv/uevent\n./sys/module/intel_tcc_cooling/uevent\n./sys/module/configfs/uevent\n./sys/module/e1000e/uevent\n./sys/module/snd_soc_core/uevent\n./sys/module/virtio_pci_legacy_dev/uevent\n./sys/module/loop/uevent\n./sys/module/btusb/uevent\n./sys/module/cec/uevent\n./sys/module/soundwire_generic_allocation/uevent\n./sys/module/tpm_tis_core/uevent\n./sys/module/x_tables/uevent\n./sys/module/idma64/uevent\n./sys/module/blk_crypto/uevent\n./sys/module/xhci_pci/uevent\n./sys/module/rcutree/uevent\n./sys/module/snd_sof_utils/uevent\n./sys/module/uv_nmi/uevent\n./sys/module/mac80211/uevent\n./sys/module/pmt_telemetry/uevent\n./sys/module/soundwire_cadence/uevent\n./sys/module/binfmt_misc/uevent\n./sys/module/processor_thermal_mbox/uevent\n./sys/module/i2c_i801/uevent\n./sys/module/ip_set/uevent\n./sys/module/intel_soc_dts_iosf/uevent\n./sys/module/ohci_pci/uevent\n./sys/module/button/uevent\n./sys/module/ima/uevent\n./sys/module/kvm/uevent\n./sys/module/ucsi_acpi/uevent\n./sys/module/pinctrl_sunrisepoint/uevent\n./sys/module/llc/uevent\n./sys/module/mc/uevent\n./sys/module/thunderbolt/uevent\n./sys/module/aesni_intel/uevent\n./sys/module/pmt_discovery/uevent\n./sys/module/block/uevent\n./sys/module/nft_masq/uevent\n./sys/module/grant_table/uevent\n./sys/module/drm_client_lib/uevent\n./sys/module/i2c_hid_acpi/uevent\n./sys/module/qrtr/uevent\n./sys/module/processor_thermal_wt_hint/uevent\n./sys/module/snd_pcm/uevent\n./sys/module/xz_dec/uevent\n./sys/module/nft_chain_nat/uevent\n./sys/module/soundwire_bus/uevent\n./sys/module/rapl/uevent\n./sys/module/snd/uevent\n./sys/module/virtio_pci/uevent\n./sys/module/kdb/uevent\n./sys/module/dm_mod/uevent\n./sys/module/i915/uevent\n./sys/module/libata/uevent\n./sys/module/sg/uevent\n./sys/module/kvm_intel/uevent\n./sys/module/psmouse/uevent\n./sys/module/8250_base/uevent\n./sys/module/ip_tables/uevent\n./sys/module/i8042/uevent\n./sys/module/processor_thermal_soc_slider/uevent\n./sys/module/pmt_class/uevent\n./sys/module/ttm/uevent\n./sys/module/snd_sof_intel_hda/uevent\n./sys/module/snd_soc_acpi/uevent\n./sys/module/module/uevent\n./sys/module/snd_hda_core/uevent\n./sys/module/intel_rapl_common/uevent\n./sys/module/msr/uevent\n./sys/module/firmware_class/uevent\n./sys/module/rfcomm/uevent\n./sys/module/xfrm_user/uevent\n./sys/module/wmi/uevent\n./sys/module/ipe/uevent\n./sys/module/xt_MASQUERADE/uevent\n./sys/module/acpi/uevent\n./sys/module/clocksource/uevent\n./sys/module/intel_xhci_usb_role_switch/uevent\n./sys/module/fscrypto/uevent\n./sys/module/snd_seq_dummy/uevent\n./sys/module/processor_thermal_device/uevent\n./sys/module/snd_sof_pci_intel_skl/uevent\n./sys/module/rng_core/uevent\n./sys/module/uhci_hcd/uevent\n./sys/module/stp/uevent\n./sys/module/snd_hda_codec_intelhdmi/uevent\n./sys/module/printk/uevent\n./sys/module/virtio_blk/uevent\n./sys/module/snd_rawmidi/uevent\n./sys/module/asiliantfb/uevent\n./sys/module/cfg80211/uevent\n./sys/module/watchdog/uevent\n./sys/module/debug_core/uevent\n./sys/module/acpi_x86/uevent\n./sys/module/pwm_lpss_pci/uevent\n./sys/module/virtio_net/uevent\n./sys/module/workqueue/uevent\n./sys/module/tpm/uevent\n./sys/module/acpi_thermal_rel/uevent\n./sys/module/sr_mod/uevent\n./sys/module/videobuf2_memops/uevent\n./sys/module/drm/uevent\n./sys/module/uvc/uevent\n./sys/module/snd_pcm_dmaengine/uevent\n./usr/include/asm-generic/bpf_perf_event.h\n./usr/include/linux/eventpoll.h\n./usr/include/linux/perf_event.h\n./usr/include/linux/input-event-codes.h\n./usr/include/linux/bpf_perf_event.h\n./testbed/tests/server/events",
+            "extra": {
+              "tool_name": "bash",
+              "is_error": false
+            }
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 2372,
+        "completion_tokens": 134,
+        "cached_tokens": 0,
+        "cost_usd": 0.000794,
+        "extra": {
+          "cache_write_tokens": 0,
+          "reasoning_tokens": 91,
+          "pi_total_tokens": 2506
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "b3a9cbb2",
+        "pi_parent_id": "e67194c4",
+        "provider": "google",
+        "api": "google-generative-ai",
+        "response_id": "I1Ida5rdBfnQvdIP5sLfkAM",
+        "response_model": null,
+        "stop_reason": "toolUse",
+        "raw_stop_reason": "STOP"
+      }
+    },
+    {
+      "step_id": 3,
+      "timestamp": "2026-12-12T13:54:46.867Z",
+      "source": "agent",
+      "model_name": "routed/auto",
+      "message": "",
+      "tool_calls": [
+        {
+          "tool_call_id": "call_747961049204636178",
+          "function_name": "bash",
+          "arguments": {
+            "command": "find . -maxdepth 3 -not -path '*/.*' -name \"a2a\"",
+            "timeout": 10
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "call_747961049204636178",
+            "content": "./testbed/src/a2a",
+            "extra": {
+              "tool_name": "bash",
+              "is_error": false
+            }
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 9471,
+        "completion_tokens": 72,
+        "cached_tokens": 0,
+        "cost_usd": 0.00247575,
+        "extra": {
+          "cache_write_tokens": 0,
+          "reasoning_tokens": 32,
+          "pi_total_tokens": 9543
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "62fbf858",
+        "pi_parent_id": "4266e41f",
+        "provider": "google",
+        "api": "google-generative-ai",
+        "response_id": "JVIda7yLPJvMvdIP1IWL6Aw",
+        "response_model": null,
+        "stop_reason": "toolUse",
+        "raw_stop_reason": "STOP"
+      }
+    },
+    {
+      "step_id": 4,
+      "timestamp": "2026-12-12T13:54:48.604Z",
+      "source": "agent",
+      "model_name": "routed/auto",
+      "message": "",
+      "tool_calls": [
+        {
+          "tool_call_id": "call_8900991618958062639",
+          "function_name": "bash",
+          "arguments": {
+            "timeout": 10,
+            "command": "grep -r \"EventConsumer\" testbed/src/a2a\ngrep -r \"TaskStore\" testbed/src/a2a"
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "call_8900991618958062639",
+            "content": "testbed/src/a2a/server/tasks/result_aggregator.py:from a2a.server.events import Event, EventConsumer\ntestbed/src/a2a/server/tasks/result_aggregator.py:        self, consumer: EventConsumer\ntestbed/src/a2a/server/tasks/result_aggregator.py:            consumer: The `EventConsumer` to read events from.\ntestbed/src/a2a/server/tasks/result_aggregator.py:            The `Event` objects consumed from the `EventConsumer`.\ntestbed/src/a2a/server/tasks/result_aggregator.py:        self, consumer: EventConsumer\ntestbed/src/a2a/server/tasks/result_aggregator.py:            consumer: The `EventConsumer` to read events from.\ntestbed/src/a2a/server/tasks/result_aggregator.py:            BaseException: If the `EventConsumer` raises an exception during consumption.\ntestbed/src/a2a/server/tasks/result_aggregator.py:        consumer: EventConsumer,\ntestbed/src/a2a/server/tasks/result_aggregator.py:            consumer: The `EventConsumer` to read events from.\ntestbed/src/a2a/server/tasks/result_aggregator.py:            BaseException: If the `EventConsumer` raises an exception during consumption.\ntestbed/src/a2a/server/events/event_queue.py:        EventConsumer uses an async.wait with a timeout to abort the\ntestbed/src/a2a/server/events/__init__.py:from a2a.server.events.event_consumer import EventConsumer\ntestbed/src/a2a/server/events/__init__.py:    'EventConsumer',\ntestbed/src/a2a/server/events/event_consumer.py:class EventConsumer:\ntestbed/src/a2a/server/events/event_consumer.py:        \"\"\"Initializes the EventConsumer.\ntestbed/src/a2a/server/events/event_consumer.py:        logger.debug('EventConsumer initialized')\ntestbed/src/a2a/server/request_handlers/default_request_handler.py:    EventConsumer,\ntestbed/src/a2a/server/request_handlers/default_request_handler.py:        consumer = EventConsumer(queue)\ntestbed/src/a2a/server/request_handlers/default_request_handler.py:        consumer = EventConsumer(queue)\ntestbed/src/a2a/server/request_handlers/default_request_handler.py:            consumer = EventConsumer(queue)\ntestbed/src/a2a/server/request_handlers/default_request_handler.py:        consumer = EventConsumer(queue)\ntestbed/src/a2a/server/tasks/task_store.py:class TaskStore(ABC):\ntestbed/src/a2a/server/tasks/task_manager.py:from a2a.server.tasks.task_store import TaskStore\ntestbed/src/a2a/server/tasks/task_manager.py:        task_store: TaskStore,\ntestbed/src/a2a/server/tasks/task_manager.py:            task_store: The `TaskStore` instance for persistence.\ntestbed/src/a2a/server/tasks/database_task_store.py:        'DatabaseTaskStore requires SQLAlchemy and a database driver. '\ntestbed/src/a2a/server/tasks/database_task_store.py:from a2a.server.tasks.task_store import TaskStore\ntestbed/src/a2a/server/tasks/database_task_store.py:class DatabaseTaskStore(TaskStore):\ntestbed/src/a2a/server/tasks/database_task_store.py:    \"\"\"SQLAlchemy-based implementation of TaskStore.\ntestbed/src/a2a/server/tasks/database_task_store.py:        \"\"\"Initializes the DatabaseTaskStore.\ntestbed/src/a2a/server/tasks/database_task_store.py:            'Initializing DatabaseTaskStore with existing engine, table: %s',\ntestbed/src/a2a/server/tasks/__init__.py:from a2a.server.tasks.inmemory_task_store import InMemoryTaskStore\ntestbed/src/a2a/server/tasks/__init__.py:from a2a.server.tasks.task_store import TaskStore\ntestbed/src/a2a/server/tasks/__init__.py:        DatabaseTaskStore,  # type: ignore\ntestbed/src/a2a/server/tasks/__init__.py:        'DatabaseTaskStore not loaded. This is expected if database dependencies are not installed. Error: %s',\ntestbed/src/a2a/server/tasks/__init__.py:    class DatabaseTaskStore:  # type: ignore\ntestbed/src/a2a/server/tasks/__init__.py:        \"\"\"Placeholder for DatabaseTaskStore when dependencies are not installed.\"\"\"\ntestbed/src/a2a/server/tasks/__init__.py:                'To use DatabaseTaskStore, its dependencies must be installed. '\ntestbed/src/a2a/server/tasks/__init__.py:    'DatabaseTaskStore',\ntestbed/src/a2a/server/tasks/__init__.py:    'InMemoryTaskStore',\ntestbed/src/a2a/server/tasks/__init__.py:    'TaskStore',\ntestbed/src/a2a/server/tasks/inmemory_task_store.py:from a2a.server.tasks.task_store import TaskStore\ntestbed/src/a2a/server/tasks/inmemory_task_store.py:class InMemoryTaskStore(TaskStore):\ntestbed/src/a2a/server/tasks/inmemory_task_store.py:    \"\"\"In-memory implementation of TaskStore.\ntestbed/src/a2a/server/tasks/inmemory_task_store.py:        \"\"\"Initializes the InMemoryTaskStore.\"\"\"\ntestbed/src/a2a/server/tasks/inmemory_task_store.py:        logger.debug('Initializing InMemoryTaskStore')\ntestbed/src/a2a/server/agent_execution/simple_request_context_builder.py:from a2a.server.tasks import TaskStore\ntestbed/src/a2a/server/agent_execution/simple_request_context_builder.py:        task_store: TaskStore | None = None,\ntestbed/src/a2a/server/agent_execution/simple_request_context_builder.py:            task_store: The TaskStore instance to use for fetching referred tasks.\ntestbed/src/a2a/server/request_handlers/default_request_handler.py:    TaskStore,\ntestbed/src/a2a/server/request_handlers/default_request_handler.py:    coordinating between the `AgentExecutor`, `TaskStore`, `QueueManager`,\ntestbed/src/a2a/server/request_handlers/default_request_handler.py:        task_store: TaskStore,\ntestbed/src/a2a/server/request_handlers/default_request_handler.py:            task_store: The `TaskStore` instance to manage task persistence.",
+            "extra": {
+              "tool_name": "bash",
+              "is_error": false
+            }
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 9564,
+        "completion_tokens": 85,
+        "cached_tokens": 6098,
+        "cost_usd": 0.00114645,
+        "extra": {
+          "cache_write_tokens": 0,
+          "reasoning_tokens": 36,
+          "pi_total_tokens": 9649
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "548ebe08",
+        "pi_parent_id": "b385c087",
+        "provider": "google",
+        "api": "google-generative-ai",
+        "response_id": "J1Ida6KsLLW8kdUPzPy52Qg",
+        "response_model": null,
+        "stop_reason": "toolUse",
+        "raw_stop_reason": "STOP"
+      }
+    },
+    {
+      "step_id": 5,
+      "timestamp": "2026-12-12T13:54:50.458Z",
+      "source": "agent",
+      "model_name": "routed/auto",
+      "message": "",
+      "tool_calls": [
+        {
+          "tool_call_id": "call_11792589593272735706",
+          "function_name": "read",
+          "arguments": {
+            "limit": 100,
+            "offset": 1,
+            "path": "testbed/src/a2a/server/events/event_consumer.py"
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "call_11792589593272735706",
+            "content": "import asyncio\nimport logging\nimport sys\n\nfrom collections.abc import AsyncGenerator\n\nfrom pydantic import ValidationError\n\nfrom a2a.server.events.event_queue import Event, EventQueue\nfrom a2a.types import (\n    InternalError,\n    Message,\n    Task,\n    TaskState,\n    TaskStatusUpdateEvent,\n)\nfrom a2a.utils.errors import ServerError\nfrom a2a.utils.telemetry import SpanKind, trace_class\n\n\n# This is an alias to the exception for closed queue\nQueueClosed: type[Exception] = asyncio.QueueEmpty\n\n# When using python 3.13 or higher, the closed queue signal is QueueShutdown\nif sys.version_info >= (3, 13):\n    QueueClosed = asyncio.QueueShutDown\n\nlogger = logging.getLogger(__name__)\n\n\n@trace_class(kind=SpanKind.SERVER)\nclass EventConsumer:\n    \"\"\"Consumer to read events from the agent event queue.\"\"\"\n\n    def __init__(self, queue: EventQueue):\n        \"\"\"Initializes the EventConsumer.\n\n        Args:\n            queue: The `EventQueue` instance to consume events from.\n        \"\"\"\n        self.queue = queue\n        self._timeout = 0.5\n        self._exception: BaseException | None = None\n        logger.debug('EventConsumer initialized')\n\n    async def consume_one(self) -> Event:\n        \"\"\"Consume one event from the agent event queue non-blocking.\n\n        Returns:\n            The next event from the queue.\n\n        Raises:\n            ServerError: If the queue is empty when attempting to dequeue\n                immediately.\n        \"\"\"\n        logger.debug('Attempting to consume one event.')\n        try:\n            event = await self.queue.dequeue_event(no_wait=True)\n        except asyncio.QueueEmpty as e:\n            logger.warning('Event queue was empty in consume_one.')\n            raise ServerError(\n                InternalError(message='Agent did not return any response')\n            ) from e\n\n        logger.debug('Dequeued event of type: %s in consume_one.', type(event))\n\n        self.queue.task_done()\n\n        return event\n\n    async def consume_all(self) -> AsyncGenerator[Event]:\n        \"\"\"Consume all the generated streaming events from the agent.\n\n        This method yields events as they become available from the queue\n        until a final event is received or the queue is closed. It also\n        monitors for exceptions set by the `agent_task_callback`.\n\n        Yields:\n            Events dequeued from the queue.\n\n        Raises:\n            BaseException: If an exception was set by the `agent_task_callback`.\n        \"\"\"\n        logger.debug('Starting to consume all events from the queue.')\n        while True:\n            if self._exception:\n                raise self._exception\n            try:\n                # We use a timeout when waiting for an event from the queue.\n                # This is required because it allows the loop to check if\n                # `self._exception` has been set by the `agent_task_callback`.\n                # Without the timeout, loop might hang indefinitely if no events are\n                # enqueued by the agent and the agent simply threw an exception\n                event = await asyncio.wait_for(\n                    self.queue.dequeue_event(), timeout=self._timeout\n                )\n                logger.debug(\n                    'Dequeued event of type: %s in consume_all.', type(event)\n                )\n                self.queue.task_done()\n\n[63 more lines in file. Use offset=101 to continue.]",
+            "extra": {
+              "tool_name": "read",
+              "is_error": false
+            }
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 11368,
+        "completion_tokens": 140,
+        "cached_tokens": 8134,
+        "cost_usd": 0.0012218499999999998,
+        "extra": {
+          "cache_write_tokens": 0,
+          "reasoning_tokens": 99,
+          "pi_total_tokens": 11508
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "1ec24afe",
+        "pi_parent_id": "8b3de012",
+        "provider": "google",
+        "api": "google-generative-ai",
+        "response_id": "KVIda7PjGMWp28oPk5KwWQ",
+        "response_model": null,
+        "stop_reason": "toolUse",
+        "raw_stop_reason": "STOP"
+      }
+    },
+    {
+      "step_id": 6,
+      "timestamp": "2026-12-12T13:54:52.288Z",
+      "source": "agent",
+      "model_name": "routed/auto",
+      "message": "",
+      "tool_calls": [
+        {
+          "tool_call_id": "call_640984442270291333",
+          "function_name": "read",
+          "arguments": {
+            "offset": 1,
+            "limit": 100,
+            "path": "testbed/src/a2a/server/request_handlers/default_request_handler.py"
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "call_640984442270291333",
+            "content": "import asyncio\nimport logging\n\nfrom collections.abc import AsyncGenerator\nfrom typing import cast\n\nfrom a2a.server.agent_execution import (\n    AgentExecutor,\n    RequestContext,\n    RequestContextBuilder,\n    SimpleRequestContextBuilder,\n)\nfrom a2a.server.context import ServerCallContext\nfrom a2a.server.events import (\n    Event,\n    EventConsumer,\n    EventQueue,\n    InMemoryQueueManager,\n    QueueManager,\n)\nfrom a2a.server.request_handlers.request_handler import RequestHandler\nfrom a2a.server.tasks import (\n    PushNotificationConfigStore,\n    PushNotificationSender,\n    ResultAggregator,\n    TaskManager,\n    TaskStore,\n)\nfrom a2a.types import (\n    DeleteTaskPushNotificationConfigParams,\n    GetTaskPushNotificationConfigParams,\n    InternalError,\n    InvalidParamsError,\n    ListTaskPushNotificationConfigParams,\n    Message,\n    MessageSendParams,\n    Task,\n    TaskIdParams,\n    TaskNotCancelableError,\n    TaskNotFoundError,\n    TaskPushNotificationConfig,\n    TaskQueryParams,\n    TaskState,\n    UnsupportedOperationError,\n)\nfrom a2a.utils.errors import ServerError\nfrom a2a.utils.telemetry import SpanKind, trace_class\n\n\nlogger = logging.getLogger(__name__)\n\nTERMINAL_TASK_STATES = {\n    TaskState.completed,\n    TaskState.canceled,\n    TaskState.failed,\n    TaskState.rejected,\n}\n\n\n@trace_class(kind=SpanKind.SERVER)\nclass DefaultRequestHandler(RequestHandler):\n    \"\"\"Default request handler for all incoming requests.\n\n    This handler provides default implementations for all A2A JSON-RPC methods,\n    coordinating between the `AgentExecutor`, `TaskStore`, `QueueManager`,\n    and optional `PushNotifier`.\n    \"\"\"\n\n    _running_agents: dict[str, asyncio.Task]\n    _background_tasks: set[asyncio.Task]\n\n    def __init__(  # noqa: PLR0913\n        self,\n        agent_executor: AgentExecutor,\n        task_store: TaskStore,\n        queue_manager: QueueManager | None = None,\n        push_config_store: PushNotificationConfigStore | None = None,\n        push_sender: PushNotificationSender | None = None,\n        request_context_builder: RequestContextBuilder | None = None,\n    ) -> None:\n        \"\"\"Initializes the DefaultRequestHandler.\n\n        Args:\n            agent_executor: The `AgentExecutor` instance to run agent logic.\n            task_store: The `TaskStore` instance to manage task persistence.\n            queue_manager: The `QueueManager` instance to manage event queues. Defaults to `InMemoryQueueManager`.\n            push_config_store: The `PushNotificationConfigStore` instance for managing push notification configurations. Defaults to None.\n            push_sender: The `PushNotificationSender` instance for sending push notifications. Defaults to None.\n            request_context_builder: The `RequestContextBuilder` instance used\n              to build request contexts. Defaults to `SimpleRequestContextBuilder`.\n        \"\"\"\n        self.agent_executor = agent_executor\n        self.task_store = task_store\n        self._queue_manager = queue_manager or InMemoryQueueManager()\n        self._push_config_store = push_config_store\n        self._push_sender = push_sender\n        self._request_context_builder = (\n            request_context_builder\n            or SimpleRequestContextBuilder(\n                should_populate_referred_tasks=False, task_store=self.task_store\n\n[487 more lines in file. Use offset=101 to continue.]",
+            "extra": {
+              "tool_name": "read",
+              "is_error": false
+            }
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 12322,
+        "completion_tokens": 132,
+        "cached_tokens": 10164,
+        "cost_usd": 0.0009915999999999998,
+        "extra": {
+          "cache_write_tokens": 0,
+          "reasoning_tokens": 87,
+          "pi_total_tokens": 12454
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "fb8062e0",
+        "pi_parent_id": "5bcd801a",
+        "provider": "google",
+        "api": "google-generative-ai",
+        "response_id": "K1Ida__gFL6e28oP-rDN6Qk",
+        "response_model": null,
+        "stop_reason": "toolUse",
+        "raw_stop_reason": "STOP"
+      }
+    },
+    {
+      "step_id": 7,
+      "timestamp": "2026-12-12T13:54:54.219Z",
+      "source": "agent",
+      "model_name": "routed/auto",
+      "message": "",
+      "tool_calls": [
+        {
+          "tool_call_id": "call_14011819945872485418",
+          "function_name": "bash",
+          "arguments": {
+            "command": "grep -n \"message/stream\" testbed/src/a2a/server/request_handlers/default_request_handler.py",
+            "timeout": 10
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "call_14011819945872485418",
+            "content": "376:        \"\"\"Default handler for 'message/stream' (streaming).",
+            "extra": {
+              "tool_name": "bash",
+              "is_error": false
+            }
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 13298,
+        "completion_tokens": 97,
+        "cached_tokens": 10162,
+        "cost_usd": 0.00118355,
+        "extra": {
+          "cache_write_tokens": 0,
+          "reasoning_tokens": 49,
+          "pi_total_tokens": 13395
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "28b8ec10",
+        "pi_parent_id": "415188c2",
+        "provider": "google",
+        "api": "google-generative-ai",
+        "response_id": "LVIda_KjEMTdnsEPm9j7yAs",
+        "response_model": null,
+        "stop_reason": "toolUse",
+        "raw_stop_reason": "STOP"
+      }
+    },
+    {
+      "step_id": 8,
+      "timestamp": "2026-12-12T13:54:56.068Z",
+      "source": "agent",
+      "model_name": "routed/auto",
+      "message": "",
+      "tool_calls": [
+        {
+          "tool_call_id": "call_2226328825063702393",
+          "function_name": "read",
+          "arguments": {
+            "offset": 370,
+            "path": "testbed/src/a2a/server/request_handlers/default_request_handler.py",
+            "limit": 100
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "call_2226328825063702393",
+            "content": "async def on_message_send_stream(\n        self,\n        params: MessageSendParams,\n        context: ServerCallContext | None = None,\n    ) -> AsyncGenerator[Event]:\n        \"\"\"Default handler for 'message/stream' (streaming).\n\n        Starts the agent execution and yields events as they are produced\n        by the agent.\n        \"\"\"\n        (\n            task_manager,\n            task_id,\n            queue,\n            result_aggregator,\n            producer_task,\n        ) = await self._setup_message_execution(params, context)\n\n        try:\n            consumer = EventConsumer(queue)\n            producer_task.add_done_callback(consumer.agent_task_callback)\n            async for event in result_aggregator.consume_and_emit(consumer):\n                if isinstance(event, Task):\n                    self._validate_task_id_match(task_id, event.id)\n\n                await self._send_push_notification_if_needed(\n                    task_id, result_aggregator\n                )\n                yield event\n        finally:\n            cleanup_task = asyncio.create_task(\n                self._cleanup_producer(producer_task, task_id)\n            )\n            cleanup_task.set_name(f'cleanup_producer:{task_id}')\n            self._track_background_task(cleanup_task)\n\n    async def _register_producer(\n        self, task_id: str, producer_task: asyncio.Task\n    ) -> None:\n        \"\"\"Registers the agent execution task with the handler.\"\"\"\n        async with self._running_agents_lock:\n            self._running_agents[task_id] = producer_task\n\n    def _track_background_task(self, task: asyncio.Task) -> None:\n        \"\"\"Tracks a background task and logs exceptions on completion.\n\n        This avoids unreferenced tasks (and associated lint warnings) while\n        ensuring any exceptions are surfaced in logs.\n        \"\"\"\n        self._background_tasks.add(task)\n\n        def _on_done(completed: asyncio.Task) -> None:\n            try:\n                # Retrieve result to raise exceptions, if any\n                completed.result()\n            except asyncio.CancelledError:\n                name = completed.get_name()\n                logger.debug('Background task %s cancelled', name)\n            except Exception:\n                name = completed.get_name()\n                logger.exception('Background task %s failed', name)\n            finally:\n                self._background_tasks.discard(completed)\n\n        task.add_done_callback(_on_done)\n\n    async def _cleanup_producer(\n        self,\n        producer_task: asyncio.Task,\n        task_id: str,\n    ) -> None:\n        \"\"\"Cleans up the agent execution task and queue manager entry.\"\"\"\n        await producer_task\n        await self._queue_manager.close(task_id)\n        async with self._running_agents_lock:\n            self._running_agents.pop(task_id, None)\n\n    async def on_set_task_push_notification_config(\n        self,\n        params: TaskPushNotificationConfig,\n        context: ServerCallContext | None = None,\n    ) -> TaskPushNotificationConfig:\n        \"\"\"Default handler for 'tasks/pushNotificationConfig/set'.\n\n        Requires a `PushNotifier` to be configured.\n        \"\"\"\n        if not self._push_config_store:\n            raise ServerError(error=UnsupportedOperationError())\n\n        task: Task | None = await self.task_store.get(params.task_id, context)\n        if not task:\n            raise ServerError(error=TaskNotFoundError())\n\n        await self._push_config_store.set_info(\n            params.task_id,\n            params.push_notification_config,\n        )\n\n        return params\n\n[118 more lines in file. Use offset=470 to continue.]",
+            "extra": {
+              "tool_name": "read",
+              "is_error": false
+            }
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 13424,
+        "completion_tokens": 58,
+        "cached_tokens": 10156,
+        "cost_usd": 0.0011579,
+        "extra": {
+          "cache_write_tokens": 0,
+          "reasoning_tokens": 11,
+          "pi_total_tokens": 13482
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "940609a4",
+        "pi_parent_id": "fc36b6be",
+        "provider": "google",
+        "api": "google-generative-ai",
+        "response_id": "L1Ida5u5EZy1vdIP5cX3yAY",
+        "response_model": null,
+        "stop_reason": "toolUse",
+        "raw_stop_reason": "STOP"
+      }
+    },
+    {
+      "step_id": 9,
+      "timestamp": "2026-12-12T13:54:59.219Z",
+      "source": "agent",
+      "model_name": "routed/auto",
+      "message": "",
+      "reasoning_content": "**Analyzing client disconnect cleanup tasks**\n\nI am examining how client disconnections terminate event generator iteration and subsequently trigger the `finally` block in `on_message_send_stream`. My focus is currently on the mechanics of how this block initiates a `cleanup_task` to properly handle the abrupt cessation of the stream.\n\n**Evaluating producer cleanup tasks**\n\nI notice `_cleanup_producer` awaits the agent execution task before closing queues and removing tracking references. If a client abruptly disconnects while the agent remains active, this lingering wait might stall state updates or delay handling post-termination logic appropriately.",
+      "tool_calls": [
+        {
+          "tool_call_id": "call_2061910721495209073",
+          "function_name": "read",
+          "arguments": {
+            "path": "testbed/src/a2a/server/tasks/result_aggregator.py",
+            "limit": 100,
+            "offset": 1
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "call_2061910721495209073",
+            "content": "import asyncio\nimport logging\n\nfrom collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable\n\nfrom a2a.server.events import Event, EventConsumer\nfrom a2a.server.tasks.task_manager import TaskManager\nfrom a2a.types import Message, Task, TaskState, TaskStatusUpdateEvent\n\n\nlogger = logging.getLogger(__name__)\n\n\nclass ResultAggregator:\n    \"\"\"ResultAggregator is used to process the event streams from an AgentExecutor.\n\n    There are three main ways to use the ResultAggregator:\n    1) As part of a processing pipe. consume_and_emit will construct the updated\n       task as the events arrive, and re-emit those events for another consumer\n    2) As part of a blocking call. consume_all will process the entire stream and\n       return the final Task or Message object\n    3) As part of a push solution where the latest Task is emitted after processing an event.\n       consume_and_emit_task will consume the Event stream, process the events to the current\n       Task object and emit that Task object.\n    \"\"\"\n\n    def __init__(\n        self,\n        task_manager: TaskManager,\n    ) -> None:\n        \"\"\"Initializes the ResultAggregator.\n\n        Args:\n            task_manager: The `TaskManager` instance to use for processing events\n                          and managing the task state.\n        \"\"\"\n        self.task_manager = task_manager\n        self._message: Message | None = None\n\n    @property\n    async def current_result(self) -> Task | Message | None:\n        \"\"\"Returns the current aggregated result (Task or Message).\n\n        This is the latest state processed from the event stream.\n\n        Returns:\n            The current `Task` object managed by the `TaskManager`, or the final\n            `Message` if one was received, or `None` if no result has been produced yet.\n        \"\"\"\n        if self._message:\n            return self._message\n        return await self.task_manager.get_task()\n\n    async def consume_and_emit(\n        self, consumer: EventConsumer\n    ) -> AsyncGenerator[Event]:\n        \"\"\"Processes the event stream from the consumer, updates the task state, and re-emits the same events.\n\n        Useful for streaming scenarios where the server needs to observe and\n        process events (e.g., save task state, send push notifications) while\n        forwarding them to the client.\n\n        Args:\n            consumer: The `EventConsumer` to read events from.\n\n        Yields:\n            The `Event` objects consumed from the `EventConsumer`.\n        \"\"\"\n        async for event in consumer.consume_all():\n            await self.task_manager.process(event)\n            yield event\n\n    async def consume_all(\n        self, consumer: EventConsumer\n    ) -> Task | Message | None:\n        \"\"\"Processes the entire event stream from the consumer and returns the final result.\n\n        Blocks until the event stream ends (queue is closed after final event or exception).\n\n        Args:\n            consumer: The `EventConsumer` to read events from.\n\n        Returns:\n            The final `Task` object or `Message` object after the stream is exhausted.\n            Returns `None` if the stream ends without producing a final result.\n\n        Raises:\n            BaseException: If the `EventConsumer` raises an exception during consumption.\n        \"\"\"\n        async for event in consumer.consume_all():\n            if isinstance(event, Message):\n                self._message = event\n                return event\n            await self.task_manager.process(event)\n        return await self.task_manager.get_task()\n\n    async def consume_and_break_on_interrupt(\n        self,\n        consumer: EventConsumer,\n        blocking: bool = True,\n\n[87 more lines in file. Use offset=101 to continue.]",
+            "extra": {
+              "tool_name": "read",
+              "is_error": false
+            }
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 14386,
+        "completion_tokens": 662,
+        "cached_tokens": 12185,
+        "cost_usd": 0.001847875,
+        "extra": {
+          "cache_write_tokens": 0,
+          "reasoning_tokens": 620,
+          "pi_total_tokens": 15048
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "ceea6915",
+        "pi_parent_id": "b04139b7",
+        "provider": "google",
+        "api": "google-generative-ai",
+        "response_id": "MVIda-q1CMzOvdIPz7ycuQs",
+        "response_model": null,
+        "stop_reason": "toolUse",
+        "raw_stop_reason": "STOP"
+      }
+    },
+    {
+      "step_id": 10,
+      "timestamp": "2026-12-12T13:55:09.569Z",
+      "source": "agent",
+      "model_name": "routed/auto",
+      "message": "",
+      "reasoning_content": "**Analyzing event consumer mechanics**\n\nI am examining how `consume_and_emit` leverages `consumer.consume_all()` to yield events asynchronously. My focus is on the integration between task management and event iteration, specifically tracing how the asynchronous generator processes incoming data streams through the designated consumer interface.\n\n**Investigating client disconnect queue blockage**\n\nI am realizing that client disconnections halt stream consumption while background tasks keep pushing events into the queue. Since nobody reads from the queue anymore, I need to figure out how orphaned events are handled to prevent potential resource leaks during abrupt stops.\n\n**Designing background queue consumer**\n\nI see that when a client disconnects and stops iterating, orphaned events accumulate in the queue because the task manager stops receiving updates. I need to implement a dedicated background consumer to continuously process these remaining events and update the task state reliably.\n\n**Managing persistent event consumption**\n\nI am considering shifting `on_message_send_stream` to decouple event processing from the client stream entirely. By utilizing `result_aggregator` via a dedicated background task spawned during `_setup_message_execution`, I can ensure task state persistence and prevent queue blockages even when clients abruptly disconnect.\n\n**Refining stream consumption mechanisms**\n\nI am evaluating `consume_and_emit`, recognizing it inherently handles both task processing and event yielding simultaneously. Since the generator stops when clients disconnect, I am figuring out how to decouple the side-effect processing loop so it reliably executes regardless of active client iteration.\n\n**Intercepting generator exit signals**\n\nI am contemplating catching generator cancellation or exit exceptions directly inside the iteration loop. By trapping these disconnect signals, I could theoretically keep the consumer running to drain the queue, though I must weigh whether this architectural workaround is cleaner than spawning a dedicated background task.\n\n**Evaluating generator exception handling**\n\nI am analyzing how catching generator exit exceptions inside the consumption loop alters control flow. Since a client disconnect breaks the yield mechanism, I am assessing how transitioning from the interrupted generator directly into a dedicated background consumption loop ensures unprocessed events continue reaching the task manager.\n\n**Contemplating stream multiplexer architecture**\n\nI realize that using `consume_and_emit` fails when client disconnects break the generator. Since manual event processing and client streaming conflict within a single loop, I am now exploring a stream multiplexer pattern to simultaneously serve the disconnected background consumer and the active client stream.\n\n**Unpacking generator cancellation mechanics**\n\nI am tracing how client disconnections inject `CancelledError` or `GeneratorExit` directly into the `yield` points of my async generator. Since catching these in a `finally` block might not suffice to process remaining items, I am weighing a major refactor to permanently decouple event processing from client streaming via dedicated background tasks.\n\n**Resolving interface generator constraints**\n\nI am wrestling with the required `AsyncGenerator` return type while trying to ensure reliable event processing. Since client disconnections disrupt generator execution and Python prevents ignoring `GeneratorExit`, I am investigating how a dedicated persistent worker per request can manage the queue while feeding the required generator interface.",
+      "tool_calls": [
+        {
+          "tool_call_id": "call_15994305646607775983",
+          "function_name": "read",
+          "arguments": {
+            "path": "testbed/src/a2a/server/events/event_queue.py",
+            "limit": 100,
+            "offset": 1
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "call_15994305646607775983",
+            "content": "import asyncio\nimport logging\nimport sys\n\nfrom a2a.types import (\n    Message,\n    Task,\n    TaskArtifactUpdateEvent,\n    TaskStatusUpdateEvent,\n)\nfrom a2a.utils.telemetry import SpanKind, trace_class\n\n\nlogger = logging.getLogger(__name__)\n\n\nEvent = Message | Task | TaskStatusUpdateEvent | TaskArtifactUpdateEvent\n\"\"\"Type alias for events that can be enqueued.\"\"\"\n\nDEFAULT_MAX_QUEUE_SIZE = 1024\n\n\n@trace_class(kind=SpanKind.SERVER)\nclass EventQueue:\n    \"\"\"Event queue for A2A responses from agent.\n\n    Acts as a buffer between the agent's asynchronous execution and the\n    server's response handling (e.g., streaming via SSE). Supports tapping\n    to create child queues that receive the same events.\n    \"\"\"\n\n    def __init__(self, max_queue_size: int = DEFAULT_MAX_QUEUE_SIZE) -> None:\n        \"\"\"Initializes the EventQueue.\"\"\"\n        # Make sure the `asyncio.Queue` is bounded.\n        # If it's unbounded (maxsize=0), then `queue.put()` never needs to wait,\n        # and so the streaming won't work correctly.\n        if max_queue_size <= 0:\n            raise ValueError('max_queue_size must be greater than 0')\n\n        self.queue: asyncio.Queue[Event] = asyncio.Queue(maxsize=max_queue_size)\n        self._children: list[EventQueue] = []\n        self._is_closed = False\n        self._lock = asyncio.Lock()\n        logger.debug('EventQueue initialized.')\n\n    async def enqueue_event(self, event: Event) -> None:\n        \"\"\"Enqueues an event to this queue and all its children.\n\n        Args:\n            event: The event object to enqueue.\n        \"\"\"\n        async with self._lock:\n            if self._is_closed:\n                logger.warning('Queue is closed. Event will not be enqueued.')\n                return\n\n        logger.debug('Enqueuing event of type: %s', type(event))\n\n        # Make sure to use put instead of put_nowait to avoid blocking the event loop.\n        await self.queue.put(event)\n        for child in self._children:\n            await child.enqueue_event(event)\n\n    async def dequeue_event(self, no_wait: bool = False) -> Event:\n        \"\"\"Dequeues an event from the queue.\n\n        This implementation expects that dequeue to raise an exception when\n        the queue has been closed. In python 3.13+ this is naturally provided\n        by the QueueShutDown exception generated when the queue has closed and\n        the user is awaiting the queue.get method. Python<=3.12 this needs to\n        manage this lifecycle itself. The current implementation can lead to\n        blocking if the dequeue_event is called before the EventQueue has been\n        closed but when there are no events on the queue. Two ways to avoid this\n        are to call this with no_wait = True which won't block, but is the\n        callers responsibility to retry as appropriate. Alternatively, one can\n        use a async Task management solution to cancel the get task if the queue\n        has closed or some other condition is met. The implementation of the\n        EventConsumer uses an async.wait with a timeout to abort the\n        dequeue_event call and retry, when it will return with a closed error.\n\n        Args:\n            no_wait: If True, retrieve an event immediately or raise `asyncio.QueueEmpty`.\n                     If False (default), wait until an event is available.\n\n        Returns:\n            The next event from the queue.\n\n        Raises:\n            asyncio.QueueEmpty: If `no_wait` is True and the queue is empty.\n            asyncio.QueueShutDown: If the queue has been closed and is empty.\n        \"\"\"\n        async with self._lock:\n            if (\n                sys.version_info < (3, 13)\n                and self._is_closed\n                and self.queue.empty()\n            ):\n                # On 3.13+, skip early raise; await self.queue.get() will raise QueueShutDown after shutdown()\n                logger.warning('Queue is closed. Event will not be dequeued.')\n                raise asyncio.QueueEmpty('Queue is closed.')\n\n[129 more lines in file. Use offset=101 to continue.]",
+            "extra": {
+              "tool_name": "read",
+              "is_error": false
+            }
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 16042,
+        "completion_tokens": 3151,
+        "cached_tokens": 12281,
+        "cost_usd": 0.005973775,
+        "extra": {
+          "cache_write_tokens": 0,
+          "reasoning_tokens": 3110,
+          "pi_total_tokens": 19193
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "63b1cac4",
+        "pi_parent_id": "75703ee6",
+        "provider": "google",
+        "api": "google-generative-ai",
+        "response_id": "NFIda5yeE668vdIP0rexyAI",
+        "response_model": null,
+        "stop_reason": "toolUse",
+        "raw_stop_reason": "STOP"
+      }
+    },
+    {
+      "step_id": 11,
+      "timestamp": "2026-12-12T13:55:12.050Z",
+      "source": "agent",
+      "model_name": "routed/auto",
+      "message": "",
+      "tool_calls": [
+        {
+          "tool_call_id": "call_13009179151083020606",
+          "function_name": "read",
+          "arguments": {
+            "path": "testbed/src/a2a/server/events/event_queue.py",
+            "offset": 101,
+            "limit": 100
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "call_13009179151083020606",
+            "content": "if no_wait:\n            logger.debug('Attempting to dequeue event (no_wait=True).')\n            event = self.queue.get_nowait()\n            logger.debug(\n                'Dequeued event (no_wait=True) of type: %s', type(event)\n            )\n            return event\n\n        logger.debug('Attempting to dequeue event (waiting).')\n        event = await self.queue.get()\n        logger.debug('Dequeued event (waited) of type: %s', type(event))\n        return event\n\n    def task_done(self) -> None:\n        \"\"\"Signals that a formerly enqueued task is complete.\n\n        Used in conjunction with `dequeue_event` to track processed items.\n        \"\"\"\n        logger.debug('Marking task as done in EventQueue.')\n        self.queue.task_done()\n\n    def tap(self) -> 'EventQueue':\n        \"\"\"Taps the event queue to create a new child queue that receives all future events.\n\n        Returns:\n            A new `EventQueue` instance that will receive all events enqueued\n            to this parent queue from this point forward.\n        \"\"\"\n        logger.debug('Tapping EventQueue to create a child queue.')\n        queue = EventQueue()\n        self._children.append(queue)\n        return queue\n\n    async def close(self, immediate: bool = False) -> None:\n        \"\"\"Closes the queue for future push events and also closes all child queues.\n\n        Once closed, no new events can be enqueued. For Python 3.13+, this will trigger\n        `asyncio.QueueShutDown` when the queue is empty and a consumer tries to dequeue.\n        For lower versions, the queue will be marked as closed and optionally cleared.\n\n        Args:\n            immediate (bool):\n                - True: Immediately closes the queue and clears all unprocessed events without waiting for them to be consumed. This is suitable for scenarios where you need to forcefully interrupt and quickly release resources.\n                - False (default): Gracefully closes the queue, waiting for all queued events to be processed (i.e., the queue is drained) before closing. This is suitable when you want to ensure all events are handled.\n\n        \"\"\"\n        logger.debug('Closing EventQueue.')\n        async with self._lock:\n            # If already closed, just return.\n            if self._is_closed and not immediate:\n                return\n            if not self._is_closed:\n                self._is_closed = True\n        # If using python 3.13 or higher, use the shutdown method\n        if sys.version_info >= (3, 13):\n            self.queue.shutdown(immediate)\n            for child in self._children:\n                await child.close(immediate)\n        # Otherwise, join the queue\n        else:\n            if immediate:\n                await self.clear_events(True)\n                for child in self._children:\n                    await child.close(immediate)\n                return\n            tasks = [asyncio.create_task(self.queue.join())]\n            tasks.extend(\n                asyncio.create_task(child.close()) for child in self._children\n            )\n            await asyncio.wait(tasks, return_when=asyncio.ALL_COMPLETED)\n\n    def is_closed(self) -> bool:\n        \"\"\"Checks if the queue is closed.\"\"\"\n        return self._is_closed\n\n    async def clear_events(self, clear_child_queues: bool = True) -> None:\n        \"\"\"Clears all events from the current queue and optionally all child queues.\n\n        This method removes all pending events from the queue without processing them.\n        Child queues can be optionally cleared based on the clear_child_queues parameter.\n\n        Args:\n            clear_child_queues: If True (default), clear all child queues as well.\n                              If False, only clear the current queue, leaving child queues untouched.\n        \"\"\"\n        logger.debug('Clearing all events from EventQueue and child queues.')\n\n        # Clear all events from the queue, even if closed\n        cleared_count = 0\n        async with self._lock:\n            try:\n                while True:\n                    event = self.queue.get_nowait()\n                    logger.debug(\n                        'Discarding unprocessed event of type: %s, content: %s',\n                        type(event),\n                        event,\n                    )\n                    self.queue.task_done()\n\n[29 more lines in file. Use offset=201 to continue.]",
+            "extra": {
+              "tool_name": "read",
+              "is_error": false
+            }
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 20835,
+        "completion_tokens": 215,
+        "cached_tokens": 14769,
+        "cost_usd": 0.002208225,
+        "extra": {
+          "cache_write_tokens": 0,
+          "reasoning_tokens": 172,
+          "pi_total_tokens": 21050
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "a9ac9add",
+        "pi_parent_id": "2641be16",
+        "provider": "google",
+        "api": "google-generative-ai",
+        "response_id": "PlIda8X3J7KzkdUPxfGbmAs",
+        "response_model": null,
+        "stop_reason": "toolUse",
+        "raw_stop_reason": "STOP"
+      }
+    },
+    {
+      "step_id": 12,
+      "timestamp": "2026-12-12T13:55:20.306Z",
+      "source": "agent",
+      "model_name": "routed/auto",
+      "message": "",
+      "reasoning_content": "**Synthesizing streaming request handler logic**\n\nI'm incorporating the `tap()` method to establish a dedicated child queue for the client while channeling the primary parent queue into our background task for asynchronous result processing.\n\n**Resolving event consumer queue mechanics**\n\nI am navigating the destructive nature of our `EventConsumer` by leveraging the parent queue's child queue architecture, ensuring both the background persistence task and the client stream can independently consume all dispatched events without interference.\n\n**Deploying dual consumer tasks**\n\nI am structuring the execution flow to concurrently spin up the background processing task alongside the client event generator, ensuring both consumers operate in tandem until the producer task and underlying queue officially close.\n\n**Verifying agent task cleanup**\n\nI am confirming that the producer task completes its execution before the queue manager entry closes, ensuring the background consumer processes remaining events and agent operations safely finish even if the client disconnects.\n\n**Integrating agent failure callbacks**\n\nI am examining how the `EventConsumer.agent_task_callback` captures agent failures into an exception state, ensuring that `consume_all` actively checks for this and propagates the error so our background consumer robustly handles agent execution faults.\n\n**Orchestrating concurrent event streaming**\n\nI am now putting the pieces together by linking the producer callbacks, initiating the background processing task with active garbage collection tracking, and iterating through the client consumer to validate task IDs and trigger push notifications as events stream in.\n\n**Eliminating redundant event processing**\n\nI am rethinking the event consumption flow to prevent double processing between the client stream and the background task, ensuring my aggregator avoids wasteful duplicate execution while keeping the async generator and background consumer properly aligned.\n\n**Refactoring background event processing**\n\nI am refactoring the background processing task to handle event processing exclusively, allowing the client stream to focus solely on yielding events. This architectural adjustment prevents duplicate execution while ensuring push notifications and result aggregation remain correctly integrated within the dedicated background worker.\n\n**Finalizing background execution cleanup**\n\nI am confirming that our cleanup sequence successfully terminates the event queue once the producer task finishes, ensuring the background consumer gracefully exits its consumption loop to wrap up the entire lifecycle cleanly.\n\n**Validating client disconnection cleanup sequence**\n\nI am verifying that early client disconnections trigger the background cleanup task while leaving our independent processing task running. This ensures events continue to be handled until the producer finishes and cleanly closes the queue, confirming our architecture operates precisely as intended without any disruptions.",
+      "tool_calls": [
+        {
+          "tool_call_id": "call_4559642052253995836",
+          "function_name": "edit",
+          "arguments": {
+            "path": "testbed/src/a2a/server/request_handlers/default_request_handler.py",
+            "edits": [
+              {
+                "oldText": "        try:\n            consumer = EventConsumer(queue)\n            producer_task.add_done_callback(consumer.agent_task_callback)\n            async for event in result_aggregator.consume_and_emit(consumer):\n                if isinstance(event, Task):\n                    self._validate_task_id_match(task_id, event.id)\n\n                await self._send_push_notification_if_needed(\n                    task_id, result_aggregator\n                )\n                yield event\n        finally:\n            cleanup_task = asyncio.create_task(\n                self._cleanup_producer(producer_task, task_id)\n            )",
+                "newText": "        # Create child queue for client\n        client_queue = queue.tap()\n\n        # Consumers\n        bg_consumer = EventConsumer(queue)\n        client_consumer = EventConsumer(client_queue)\n\n        # Link exception handling\n        producer_task.add_done_callback(bg_consumer.agent_task_callback)\n        producer_task.add_done_callback(client_consumer.agent_task_callback)\n\n        # Background processing task\n        processing_task = asyncio.create_task(\n            self._process_events_in_background(\n                bg_consumer, result_aggregator, task_id\n            )\n        )\n        self._track_background_task(processing_task)\n\n        try:\n            # Consume from client consumer\n            async for event in client_consumer.consume_all():\n                if isinstance(event, Task):\n                    self._validate_task_id_match(task_id, event.id)\n\n                yield event\n        finally:\n            cleanup_task = asyncio.create_task(\n                self._cleanup_producer(producer_task, task_id)\n            )"
+              }
+            ]
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "call_4559642052253995836",
+            "content": "Successfully replaced 1 block(s) in testbed/src/a2a/server/request_handlers/default_request_handler.py.",
+            "extra": {
+              "tool_name": "edit",
+              "is_error": false
+            }
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 22079,
+        "completion_tokens": 3163,
+        "cached_tokens": 18947,
+        "cost_usd": 0.006001174999999999,
+        "extra": {
+          "cache_write_tokens": 0,
+          "reasoning_tokens": 2713,
+          "pi_total_tokens": 25242
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "0f6e7a03",
+        "pi_parent_id": "166fc50c",
+        "provider": "google",
+        "api": "google-generative-ai",
+        "response_id": "QVIda4qOCM61kdUPzri68Qc",
+        "response_model": null,
+        "stop_reason": "toolUse",
+        "raw_stop_reason": "STOP"
+      }
+    },
+    {
+      "step_id": 13,
+      "timestamp": "2026-12-12T13:55:23.209Z",
+      "source": "agent",
+      "model_name": "routed/auto",
+      "message": "",
+      "reasoning_content": "**Implementing background event processing**\n\nI am currently focusing on adding the `_process_events_in_background` method to the `DefaultRequestHandler`, ensuring I correctly incorporate the `consumer`, `result_aggregator`, and `task_id` parameters to handle asynchronous event streams effectively within the designated architecture.",
+      "tool_calls": [
+        {
+          "tool_call_id": "call_13924820908584722583",
+          "function_name": "edit",
+          "arguments": {
+            "path": "testbed/src/a2a/server/request_handlers/default_request_handler.py",
+            "edits": [
+              {
+                "newText": "    async def _cleanup_producer(\n        self,\n        producer_task: asyncio.Task,\n        task_id: str,\n    ) -> None:\n        \"\"\"Cleans up the agent execution task and queue manager entry.\"\"\"\n        await producer_task\n        await self._queue_manager.close(task_id)\n        async with self._running_agents_lock:\n            self._running_agents.pop(task_id, None)\n\n    async def _process_events_in_background(\n        self,\n        consumer: EventConsumer,\n        result_aggregator: ResultAggregator,\n        task_id: str,\n    ) -> None:\n        \"\"\"Processes events in the background.\"\"\"\n        async for event in consumer.consume_all():\n            await result_aggregator.task_manager.process(event)\n            await self._send_push_notification_if_needed(\n                task_id, result_aggregator\n            )\n",
+                "oldText": "    async def _cleanup_producer(\n        self,\n        producer_task: asyncio.Task,\n        task_id: str,\n    ) -> None:\n        \"\"\"Cleans up the agent execution task and queue manager entry.\"\"\"\n        await producer_task\n        await self._queue_manager.close(task_id)\n        async with self._running_agents_lock:\n            self._running_agents.pop(task_id, None)\n"
+              }
+            ]
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "call_13924820908584722583",
+            "content": "Successfully replaced 1 block(s) in testbed/src/a2a/server/request_handlers/default_request_handler.py.",
+            "extra": {
+              "tool_name": "edit",
+              "is_error": false
+            }
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 25788,
+        "completion_tokens": 519,
+        "cached_tokens": 21387,
+        "cost_usd": 0.002413425,
+        "extra": {
+          "cache_write_tokens": 0,
+          "reasoning_tokens": 152,
+          "pi_total_tokens": 26307
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "c825f9ba",
+        "pi_parent_id": "f7bc28da",
+        "provider": "google",
+        "api": "google-generative-ai",
+        "response_id": "SVIda53KLcOE28oPyfmk0QI",
+        "response_model": null,
+        "stop_reason": "toolUse",
+        "raw_stop_reason": "STOP"
+      }
+    },
+    {
+      "step_id": 14,
+      "timestamp": "2026-12-12T13:55:25.977Z",
+      "source": "agent",
+      "model_name": "routed/auto",
+      "message": "",
+      "tool_calls": [
+        {
+          "tool_call_id": "call_9805245591889064089",
+          "function_name": "read",
+          "arguments": {
+            "limit": 100,
+            "path": "testbed/src/a2a/server/events/event_consumer.py",
+            "offset": 80
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "call_9805245591889064089",
+            "content": "Raises:\n            BaseException: If an exception was set by the `agent_task_callback`.\n        \"\"\"\n        logger.debug('Starting to consume all events from the queue.')\n        while True:\n            if self._exception:\n                raise self._exception\n            try:\n                # We use a timeout when waiting for an event from the queue.\n                # This is required because it allows the loop to check if\n                # `self._exception` has been set by the `agent_task_callback`.\n                # Without the timeout, loop might hang indefinitely if no events are\n                # enqueued by the agent and the agent simply threw an exception\n                event = await asyncio.wait_for(\n                    self.queue.dequeue_event(), timeout=self._timeout\n                )\n                logger.debug(\n                    'Dequeued event of type: %s in consume_all.', type(event)\n                )\n                self.queue.task_done()\n                logger.debug(\n                    'Marked task as done in event queue in consume_all'\n                )\n\n                is_final_event = (\n                    (isinstance(event, TaskStatusUpdateEvent) and event.final)\n                    or isinstance(event, Message)\n                    or (\n                        isinstance(event, Task)\n                        and event.status.state\n                        in (\n                            TaskState.completed,\n                            TaskState.canceled,\n                            TaskState.failed,\n                            TaskState.rejected,\n                            TaskState.unknown,\n                            TaskState.input_required,\n                        )\n                    )\n                )\n\n                # Make sure the yield is after the close events, otherwise\n                # the caller may end up in a blocked state where this\n                # generator isn't called again to close things out and the\n                # other part is waiting for an event or a closed queue.\n                if is_final_event:\n                    logger.debug('Stopping event consumption in consume_all.')\n                    await self.queue.close(True)\n                    yield event\n                    break\n                yield event\n            except TimeoutError:\n                # continue polling until there is a final event\n                continue\n            except asyncio.TimeoutError:  # pyright: ignore [reportUnusedExcept]\n                # This class was made an alias of built-in TimeoutError after 3.11\n                continue\n            except (QueueClosed, asyncio.QueueEmpty):\n                # Confirm that the queue is closed, e.g. we aren't on\n                # python 3.12 and get a queue empty error on an open queue\n                if self.queue.is_closed():\n                    break\n            except ValidationError:\n                logger.exception('Invalid event format received')\n                continue\n            except Exception as e:\n                logger.exception('Stopping event consumption due to exception')\n                self._exception = e\n                continue\n\n    def agent_task_callback(self, agent_task: asyncio.Task[None]) -> None:\n        \"\"\"Callback to handle exceptions from the agent's execution task.\n\n        If the agent's asyncio task raises an exception, this callback is\n        invoked, and the exception is stored to be re-raised by the consumer loop.\n\n        Args:\n            agent_task: The asyncio.Task that completed.\n        \"\"\"\n        logger.debug('Agent task callback triggered.')\n        if not agent_task.cancelled() and agent_task.done():\n            self._exception = agent_task.exception()",
+            "extra": {
+              "tool_name": "read",
+              "is_error": false
+            }
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 26414,
+        "completion_tokens": 285,
+        "cached_tokens": 23551,
+        "cost_usd": 0.0017320249999999999,
+        "extra": {
+          "cache_write_tokens": 0,
+          "reasoning_tokens": 243,
+          "pi_total_tokens": 26699
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "0e832441",
+        "pi_parent_id": "acfe39bc",
+        "provider": "google",
+        "api": "google-generative-ai",
+        "response_id": "TFIda_GRIZmIxN8P7czEkAM",
+        "response_model": null,
+        "stop_reason": "toolUse",
+        "raw_stop_reason": "STOP"
+      }
+    },
+    {
+      "step_id": 15,
+      "timestamp": "2026-12-12T13:55:29.048Z",
+      "source": "agent",
+      "model_name": "routed/auto",
+      "message": "",
+      "tool_calls": [
+        {
+          "tool_call_id": "call_9742507260649753671",
+          "function_name": "bash",
+          "arguments": {
+            "command": "grep -r \"class InMemoryQueueManager\" testbed/src/a2a/server/events",
+            "timeout": 10
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "call_9742507260649753671",
+            "content": "testbed/src/a2a/server/events/in_memory_queue_manager.py:class InMemoryQueueManager(QueueManager):",
+            "extra": {
+              "tool_name": "bash",
+              "is_error": false
+            }
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 27476,
+        "completion_tokens": 335,
+        "cached_tokens": 23501,
+        "cost_usd": 0.0020837750000000004,
+        "extra": {
+          "cache_write_tokens": 0,
+          "reasoning_tokens": 296,
+          "pi_total_tokens": 27811
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "3d79992f",
+        "pi_parent_id": "a3fb3111",
+        "provider": "google",
+        "api": "google-generative-ai",
+        "response_id": "T1Ida6bPF_SykdUP-f-34Qo",
+        "response_model": null,
+        "stop_reason": "toolUse",
+        "raw_stop_reason": "STOP"
+      }
+    },
+    {
+      "step_id": 16,
+      "timestamp": "2026-12-12T13:55:31.913Z",
+      "source": "agent",
+      "model_name": "routed/auto",
+      "message": "",
+      "tool_calls": [
+        {
+          "tool_call_id": "call_404426215735794355",
+          "function_name": "read",
+          "arguments": {
+            "limit": 100,
+            "offset": 1,
+            "path": "testbed/src/a2a/server/events/in_memory_queue_manager.py"
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "call_404426215735794355",
+            "content": "import asyncio\n\nfrom a2a.server.events.event_queue import EventQueue\nfrom a2a.server.events.queue_manager import (\n    NoTaskQueue,\n    QueueManager,\n    TaskQueueExists,\n)\nfrom a2a.utils.telemetry import SpanKind, trace_class\n\n\n@trace_class(kind=SpanKind.SERVER)\nclass InMemoryQueueManager(QueueManager):\n    \"\"\"InMemoryQueueManager is used for a single binary management.\n\n    This implements the `QueueManager` interface using in-memory storage for event\n    queues. It requires all incoming interactions for a given task ID to hit the\n    same binary instance.\n\n    This implementation is suitable for single-instance deployments but needs\n    a distributed approach for scalable deployments.\n    \"\"\"\n\n    def __init__(self) -> None:\n        \"\"\"Initializes the InMemoryQueueManager.\"\"\"\n        self._task_queue: dict[str, EventQueue] = {}\n        self._lock = asyncio.Lock()\n\n    async def add(self, task_id: str, queue: EventQueue) -> None:\n        \"\"\"Adds a new event queue for a task ID.\n\n        Raises:\n            TaskQueueExists: If a queue for the given `task_id` already exists.\n        \"\"\"\n        async with self._lock:\n            if task_id in self._task_queue:\n                raise TaskQueueExists\n            self._task_queue[task_id] = queue\n\n    async def get(self, task_id: str) -> EventQueue | None:\n        \"\"\"Retrieves the event queue for a task ID.\n\n        Returns:\n            The `EventQueue` instance for the `task_id`, or `None` if not found.\n        \"\"\"\n        async with self._lock:\n            if task_id not in self._task_queue:\n                return None\n            return self._task_queue[task_id]\n\n    async def tap(self, task_id: str) -> EventQueue | None:\n        \"\"\"Taps the event queue for a task ID to create a child queue.\n\n        Returns:\n            A new child `EventQueue` instance, or `None` if the task ID is not found.\n        \"\"\"\n        async with self._lock:\n            if task_id not in self._task_queue:\n                return None\n            return self._task_queue[task_id].tap()\n\n    async def close(self, task_id: str) -> None:\n        \"\"\"Closes and removes the event queue for a task ID.\n\n        Raises:\n            NoTaskQueue: If no queue exists for the given `task_id`.\n        \"\"\"\n        async with self._lock:\n            if task_id not in self._task_queue:\n                raise NoTaskQueue\n            queue = self._task_queue.pop(task_id)\n            await queue.close()\n\n    async def create_or_tap(self, task_id: str) -> EventQueue:\n        \"\"\"Creates a new event queue for a task ID if one doesn't exist, otherwise taps the existing one.\n\n        Returns:\n            A new or child `EventQueue` instance for the `task_id`.\n        \"\"\"\n        async with self._lock:\n            if task_id not in self._task_queue:\n                queue = EventQueue()\n                self._task_queue[task_id] = queue\n                return queue\n            return self._task_queue[task_id].tap()",
+            "extra": {
+              "tool_name": "read",
+              "is_error": false
+            }
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 27854,
+        "completion_tokens": 72,
+        "cached_tokens": 25613,
+        "cost_usd": 0.0013085750000000002,
+        "extra": {
+          "cache_write_tokens": 0,
+          "reasoning_tokens": 27,
+          "pi_total_tokens": 27926
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "e9f6b873",
+        "pi_parent_id": "36d221d8",
+        "provider": "google",
+        "api": "google-generative-ai",
+        "response_id": "UlIda5jpG-T9nsEP1bas2AU",
+        "response_model": null,
+        "stop_reason": "toolUse",
+        "raw_stop_reason": "STOP"
+      }
+    },
+    {
+      "step_id": 17,
+      "timestamp": "2026-12-12T13:55:33.257Z",
+      "source": "agent",
+      "model_name": "routed/auto",
+      "message": "",
+      "metrics": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "cached_tokens": 0,
+        "extra": {
+          "cache_write_tokens": 0,
+          "reasoning_tokens": 0,
+          "pi_total_tokens": 0
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "bc9b326f",
+        "pi_parent_id": "4e40e61f",
+        "provider": "google",
+        "api": "google-generative-ai",
+        "response_id": null,
+        "response_model": null,
+        "stop_reason": "error",
+        "raw_stop_reason": null
+      }
+    }
+  ],
+  "final_metrics": {
+    "total_prompt_tokens": 252693,
+    "total_completion_tokens": 9120,
+    "total_cached_tokens": 196948,
+    "total_cost_usd": 0.032539950000000005,
+    "total_steps": 17,
+    "extra": {
+      "cache_write_tokens": 0,
+      "reasoning_tokens": 7738,
+      "pi_total_tokens": 261813
+    }
+  }
+}

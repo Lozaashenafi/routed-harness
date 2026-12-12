@@ -1,0 +1,47 @@
+# TEST-ONLY routing policy. NOT the production policy.
+#
+# Purpose: let the router select the cheap tier (Gemini) on the FIRST request,
+# when the conversation history is empty. Production policy is unchanged.
+#
+# Difference from policy/route-policy.yaml:
+#   step_down_clean_turns: 0 - no clean turns are required before the cheap
+#   tier is legal, so the initial request can be Gemini. This is an explicit
+#   policy condition, not a code exception.
+#
+# Floors, ceiling, step-up, transition table, latency gate, prices and models
+# are the same as production.
+
+engine: rule
+
+models:
+  strong: anthropic/claude-sonnet-5-5
+  cheap: google/gemini-3.1-flash-lite
+
+floors:
+  paths: [payments/, auth/]
+
+ceiling_usd: 2.00
+step_down_clean_turns: 0     # TEST: initial cheap selection is justified
+step_up_same_region_edits: 3
+latency_gate:
+  p50_ms: 12000
+  p95_ms: 35000
+
+prices:
+  anthropic/claude-sonnet-5-5:
+    input: 2.00
+    cache_write_5m: 2.50
+    cache_write_1h: 10.00
+    cache_read: 0.10
+    output: 10.00
+  google/gemini-3.1-flash-lite:
+    input: 0.25
+    cache_write: 0.00
+    cache_read: 0.03
+    output: 1.50
+
+transitions:
+  "google/gemini-3.1-flash-lite":
+    "anthropic/claude-sonnet-5-5": [user, continuation, retry, direct]
+  "anthropic/claude-sonnet-5-5":
+    "google/gemini-3.1-flash-lite": [user]

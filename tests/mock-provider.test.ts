@@ -4,11 +4,12 @@
 // the same rows Pi uses, so accounting and trace math is checked, not mocked.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import plugin from "../plugin/router.ts";
 import { loadPolicy } from "../src/policy/loader.ts";
+import { historyCompatibleWithTarget } from "../src/policy/history.ts";
 
 globalThis.fetch = (() => {
   throw new Error("network disabled in mock-provider tests");
@@ -90,12 +91,25 @@ function createMockProvider() {
   return { call, requests };
 }
 
-function makeHarness(opts: { modelExists?: (provider: string, id: string) => boolean; disabled?: boolean; policyPath?: string } = {}) {
+function makeHarness(opts: {
+  modelExists?: (provider: string, id: string) => boolean;
+  disabled?: boolean;
+  pinnedModel?: string;
+  policyPath?: string;
+  rateStatePath?: string;
+  rateRpm?: number;
+  rateWindowMs?: number;
+} = {}) {
   const tracePath = join(mkdtempSync(join(tmpdir(), "mockroute-")), "decisions.jsonl");
   process.env.ROUTE_TRACE_PATH = tracePath;
+  process.env.ROUTE_RATE_STATE_PATH = opts.rateStatePath ?? join(mkdtempSync(join(tmpdir(), "mockrate-")), "limit.json");
+  process.env.ROUTE_RATE_LIMIT_RPM = String(opts.rateRpm ?? 1000);
+  process.env.ROUTE_RATE_WINDOW_MS = String(opts.rateWindowMs ?? 60000);
   delete process.env.ROUTE_DISABLED;
+  delete process.env.ROUTE_PIN_MODEL;
   delete process.env.ROUTE_POLICY_PATH;
   if (opts.disabled) process.env.ROUTE_DISABLED = "1";
+  if (opts.pinnedModel) process.env.ROUTE_PIN_MODEL = opts.pinnedModel;
   if (opts.policyPath) process.env.ROUTE_POLICY_PATH = opts.policyPath;
 
   const handlers: Record<string, Function[]> = {};
@@ -137,13 +151,14 @@ function makeHarness(opts: { modelExists?: (provider: string, id: string) => boo
   async function turn(
     reason: string,
     usage: MockUsage = {},
-    turnOpts: MockProviderOptions & { stateOverride?: any } = {},
+    turnOpts: MockProviderOptions & { stateOverride?: any; messages?: any[] } = {},
   ) {
-    const res = virtual.route(
+    const res = await virtual.route(
       {
         reason,
         state: turnOpts.stateOverride ?? state,
         previous: previous ? { model: previous } : null,
+        messages: turnOpts.messages ?? [],
       },
       ctx,
     );
@@ -433,6 +448,236 @@ test("switch test policy forces a real strong -> cheap decision on call 2", asyn
   const rec = h.traceLines().at(-1);
   assert.equal(rec.changed, true);
   assert.deepEqual(rec.appliedRules, ["cost_ceiling"]);
+});
+
+// ---------------------------------------------------------------------------
+// Cross-provider history guard.
+// The measured provider rule: Gemini rejects a request when its LATEST
+// assistant turn holds function calls without a thoughtSignature.
+// ---------------------------------------------------------------------------
+
+function claudeToolTurn() {
+  return {
+    role: "assistant",
+    provider: "anthropic",
+    model: "claude-sonnet-5-5",
+    content: [
+      { type: "text", text: "I will inspect the files." },
+      { type: "toolCall", id: "call_1", name: "bash", arguments: { command: "ls" } },
+    ],
+  };
+}
+
+function userMessage(text: string) {
+  return { role: "user", content: [{ type: "text", text }] };
+}
+
+function toolResultMessage() {
+  return { role: "toolResult", toolName: "bash", content: [{ type: "text", text: "ok" }] };
+}
+
+test("history guard unit: empty history and Claude targets are allowed", () => {
+  assert.equal(historyCompatibleWithTarget([], CHEAP).allowed, true);
+  assert.equal(historyCompatibleWithTarget(undefined, CHEAP).allowed, true);
+  assert.equal(historyCompatibleWithTarget([userMessage("hi")], CHEAP).allowed, true);
+  // Claude accepts foreign tool history (measured in T3).
+  assert.equal(historyCompatibleWithTarget([userMessage("hi"), claudeToolTurn()], STRONG).allowed, true);
+});
+
+test("history guard unit: an unsigned latest tool turn blocks Gemini", () => {
+  const check = historyCompatibleWithTarget([userMessage("hi"), claudeToolTurn()], CHEAP);
+  assert.equal(check.allowed, false);
+  assert.equal(check.blockedBy, "unsigned_tool_call");
+  assert.equal(check.lastAssistantProvider, "anthropic");
+  assert.equal(check.unsignedToolCalls, 1);
+});
+
+test("history guard unit: older foreign tool turns are tolerated once the latest turn is text", () => {
+  const history = [
+    userMessage("hi"),
+    claudeToolTurn(),
+    toolResultMessage(),
+    { role: "assistant", provider: "anthropic", model: "claude-sonnet-5-5", content: [{ type: "text", text: "Done." }] },
+    userMessage("next"),
+  ];
+  assert.equal(historyCompatibleWithTarget(history, CHEAP).allowed, true);
+});
+
+test("history guard unit: Gemini's own signed tool turn may continue on Gemini", () => {
+  const history = [
+    userMessage("hi"),
+    {
+      role: "assistant",
+      provider: "google",
+      model: "gemini-3.1-flash-lite",
+      content: [
+        { type: "toolCall", id: "g1", name: "bash", arguments: {}, thoughtSignature: "sig-g1" },
+      ],
+    },
+  ];
+  const check = historyCompatibleWithTarget(history, CHEAP);
+  assert.equal(check.allowed, true);
+  assert.equal(check.unsignedToolCalls, 0);
+});
+
+test("initial request: empty history can select Gemini when the policy requires no clean turns", async () => {
+  const h = makeHarness({ policyPath: "harness/harbor-injection/test-policy-initial-gemini.yaml" });
+  const first = await h.turn("user", {}, { messages: [userMessage("hello")] });
+  assert.equal(first.modelStr, CHEAP, "the initial request goes straight to Gemini");
+  const rec = h.traceLines().at(-1);
+  assert.equal(rec.final, CHEAP);
+  assert.equal(rec.initialRequest, true);
+  assert.equal(rec.changed, false, "an initial selection is not a switch");
+  assert.equal(rec.historyAllowed, true);
+  assert.deepEqual(rec.appliedRules, []);
+
+  const text = await h.receipt();
+  assert.match(text, /model mix: \{"google\/gemini-3\.1-flash-lite":1\}/);
+  assert.match(text, /switches: 0/, "no switch was counted for the first call");
+});
+
+test("Claude tool history blocks a mid-turn switch to Gemini, and context is untouched", async () => {
+  const h = makeHarness({ policyPath: "harness/harbor-injection/test-policy-switch.yaml" });
+  await h.turn("user");
+  const messages = [userMessage("fix the bug"), claudeToolTurn(), toolResultMessage()];
+  const snapshot = JSON.parse(JSON.stringify(messages));
+
+  const blocked = await h.turn("continuation", {}, { messages });
+  assert.equal(blocked.modelStr, STRONG, "the router keeps the current model");
+  const rec = h.traceLines().at(-1);
+  assert.equal(rec.final, STRONG);
+  assert.equal(rec.historyAllowed, false);
+  assert.equal(rec.historyBlockedBy, "unsigned_tool_call");
+  assert.equal(rec.historyUnsignedToolCalls, 1);
+  assert.deepEqual(rec.appliedRules, ["cost_ceiling", "cross_provider_history"]);
+  assert.equal(rec.changed, false);
+  assert.deepEqual(messages, snapshot, "the guard must not edit or discard history");
+
+  const text = await h.receipt();
+  assert.match(text, /model mix: \{"anthropic\/claude-sonnet-5-5":2\}/);
+  assert.match(text, /switches: 0/);
+});
+
+test("a turn-boundary switch to Gemini is allowed after the latest turn is text", async () => {
+  const h = makeHarness({ policyPath: "harness/harbor-injection/test-policy-switch.yaml" });
+  await h.turn("user");
+  const messages = [
+    userMessage("fix the bug"),
+    claudeToolTurn(),
+    toolResultMessage(),
+    { role: "assistant", provider: "anthropic", model: "claude-sonnet-5-5", content: [{ type: "text", text: "Fixed." }] },
+    userMessage("run the tests"),
+  ];
+  const switched = await h.turn("continuation", {}, { messages });
+  assert.equal(switched.modelStr, CHEAP);
+  const rec = h.traceLines().at(-1);
+  assert.equal(rec.historyAllowed, true);
+  assert.equal(rec.changed, true);
+  assert.deepEqual(rec.appliedRules, ["cost_ceiling"]);
+});
+
+test("Gemini stays on Gemini through its own signed tool result", async () => {
+  const h = makeHarness({ policyPath: "harness/harbor-injection/test-policy-initial-gemini.yaml" });
+  await h.turn("user");
+  const messages = [
+    userMessage("list files"),
+    {
+      role: "assistant",
+      provider: "google",
+      model: "gemini-3.1-flash-lite",
+      content: [
+        { type: "toolCall", id: "g1", name: "bash", arguments: {}, thoughtSignature: "sig-g1" },
+      ],
+    },
+    toolResultMessage(),
+  ];
+  const next = await h.turn("continuation", {}, { messages });
+  assert.equal(next.modelStr, CHEAP);
+  const rec = h.traceLines().at(-1);
+  assert.equal(rec.historyAllowed, true);
+  assert.equal(rec.changed, false);
+  assert.deepEqual(rec.appliedRules, []);
+});
+
+test("Config B: disabled routing pins Gemini and records a pinned trace", async () => {
+  const h = makeHarness({ disabled: true, pinnedModel: CHEAP });
+  const first = await h.turn("user");
+  assert.equal(first.modelStr, CHEAP);
+  const rec = h.traceLines().at(-1);
+  assert.equal(rec.engine, "pinned");
+  assert.equal(rec.final, CHEAP);
+  assert.equal(rec.changed, false);
+  assert.equal(rec.appliedRules.length, 0);
+
+  const text = await h.receipt();
+  assert.match(text, /model mix: \{"google\/gemini-3\.1-flash-lite":1\}/);
+  assert.match(text, /switches: 0/);
+  // 1000 in @0.25 + 2000 cacheRead @0.03 + 100 out @1.50 = $0.000460
+  assert.match(text, /total cost \(actual\): \$0\.000460/);
+  assert.match(text, /input \(uncached\): 1000/);
+  assert.match(text, /cache read: 2000/);
+  assert.match(text, /output: 100/);
+});
+
+test("Config A: disabled routing pins Sonnet and records its cost", async () => {
+  const h = makeHarness({ disabled: true, pinnedModel: STRONG });
+  const first = await h.turn("user");
+  assert.equal(first.modelStr, STRONG);
+  const rec = h.traceLines().at(-1);
+  assert.equal(rec.engine, "pinned");
+  assert.equal(rec.final, STRONG);
+
+  const text = await h.receipt();
+  assert.match(text, /model mix: \{"anthropic\/claude-sonnet-5-5":1\}/);
+  // 1000 in @2.00 + 2000 cacheRead @0.10 + 100 out @10.00 = $0.003200
+  assert.match(text, /total cost \(actual\): \$0\.003200/);
+});
+
+test("rate limiter delays a Gemini call and does not lose it", async () => {
+  const statePath = join(mkdtempSync(join(tmpdir(), "mockrate-pre-")), "limit.json");
+  writeFileSync(statePath, JSON.stringify({ google: [Date.now()] }));
+  const h = makeHarness({
+    policyPath: "harness/harbor-injection/test-policy-initial-gemini.yaml",
+    rateStatePath: statePath,
+    rateRpm: 1,
+    rateWindowMs: 100,
+  });
+
+  const started = Date.now();
+  const first = await h.turn("user");
+  const elapsed = Date.now() - started;
+
+  assert.equal(first.modelStr, CHEAP, "the request still goes to Gemini");
+  assert.equal(h.provider.requests.length, 1, "the request was not dropped");
+  assert.ok(elapsed >= 300, `expected a wait, got ${elapsed} ms`);
+  const rec = h.traceLines().at(-1);
+  assert.equal(rec.final, CHEAP);
+  assert.ok(rec.rateLimitWaitMs >= 300, `trace wait ${rec.rateLimitWaitMs}`);
+});
+
+test("rate limiter state is shared between two limiter instances", async () => {
+  // Two instances with the same state file stand in for two consecutive runs.
+  const statePath = join(mkdtempSync(join(tmpdir(), "mockrate-shared-")), "limit.json");
+  const clock = { t: 1_000_000 };
+  const sleep = async (ms: number) => { clock.t += ms; };
+  const first = new (await import("../src/rate/limiter.ts")).ProviderRateLimiter({
+    maxRequests: 1,
+    windowMs: 60_000,
+    statePath,
+    now: () => clock.t,
+    sleep,
+  });
+  assert.equal(await first.acquire("google"), 0);
+
+  const second = new (await import("../src/rate/limiter.ts")).ProviderRateLimiter({
+    maxRequests: 1,
+    windowMs: 60_000,
+    statePath,
+    now: () => clock.t,
+    sleep,
+  });
+  const waited = await second.acquire("google");
+  assert.ok(waited >= 60_000, `second run must wait, got ${waited}`);
 });
 
 test("no network: the mock suite never calls fetch", () => {

@@ -1,0 +1,113 @@
+Harbor routed model switch test — OBSERVED 2026-12-12
+=====================================================
+
+Goal: one controlled real-provider test of a genuine routing switch inside
+Harbor: Sonnet 5.5 first, then Gemini 3.1 Flash Lite, both calls through Pi
+1.8.0 with the Copperline router.
+
+Result: PARTIAL. The router made a real switch decision and dispatched a real
+Gemini call. Google rejected that call with HTTP 400, so no Gemini response,
+tokens or cost exist. The run is valid evidence of the switch path and of a
+new cross-provider blocker.
+
+Task (not held out, tuning task, NOT a benchmark result):
+  swe-rebench/a2aproject__a2a-python-472
+
+Test policy (TEST ONLY, production policy untouched):
+  harness/harbor-injection/test-policy-switch.yaml
+  Differences from policy/route-policy.yaml:
+    - ceiling_usd: 0.001 (production 2.00) — the documented ceiling rule fires
+      after the first real call, and acts as a budget guard.
+    - Claude -> Gemini transition also allows reason "continuation", because a
+      one-instruction Harbor task has only one user turn.
+  Floors, step-down (2 clean turns), step-up, prices and models are unchanged.
+
+Command (keys came from .env and are not printed here):
+  set -a; . ./.env; set +a
+  COPPERLINE_POLICY_REL=harness/harbor-injection/test-policy-switch.yaml \
+  PYTHONPATH=<repo>:<harbor site-packages> COPPERLINE_REPO_ROOT=<repo> \
+  harbor run -d swe-rebench/swe-rebench-leaderboard \
+    -t swe-rebench/a2aproject__a2a-python-472 \
+    -a routed_pi:RoutedPi -m routed/auto --ak version=1.8.0 \
+    --skip-credential-checks \
+    --ae ANTHROPIC_API_KEY="$ANTHROPIC_API_KEY" \
+    --ae GEMINI_API_KEY="$GEMINI_API_KEY" \
+    --agent-setup-timeout-multiplier 4 -o jobs/switch-routed
+
+Versions: Harbor 0.28.0, Pi 1.8.0, Node v22.24.0 (agent_info.version).
+
+Run dir: jobs/switch-routed/2026-12-12__16-02-56/
+Trial:   .../a2aproject__a2a-python-472__3VLDJM7/
+
+Sequence observed
+-----------------
+1. Harbor started and the trial ran. Setup finished, plugin loaded:
+
+   [router] loaded engine=rule policy=/tmp/copperline/harness/harbor-injection/test-policy-switch.yaml
+   [router] env anthropic=true gemini=true
+
+2. Call 1 (reason=user) selected the strong model and it answered:
+
+   [router] reason=user -> anthropic/claude-sonnet-5-5 effort=low rules=step_down_not_earned
+   provider=anthropic model=claude-sonnet-5-5 responseId=msg_011ChwtG5N431UkwkjTdGgpF
+   usage: input=4, cacheWrite=3606, cacheRead=0, output=144, cost=$0.010463
+   stopReason=toolUse
+
+3. Call 2 (reason=continuation) made a real switch decision:
+
+   [router] reason=continuation -> google/gemini-3.1-flash-lite effort=low rules=cost_ceiling
+   trace: changed=true, appliedRules=["cost_ceiling"]
+   signals.costSoFar=0.010463 (the real cost of call 1, above the test ceiling 0.001)
+
+4. Pi dispatched the call to Google. Google returned HTTP 400:
+
+   provider=google model=gemini-3.1-flash-lite stopReason=error durationMs=1488
+   "Function call is missing a thought_signature in functionCall parts.
+    This is required for tools to work correctly ... function call
+    `default_api:bash`, position 2."
+   usage: input=0, output=0, cacheWrite=0, cacheRead=0, cost=$0
+
+   The conversation history carries Anthropic tool-call parts. Gemini 3
+   requires a thought signature on functionCall parts, so it rejects the
+   request before generating anything. No tokens were billed.
+
+5. Agent ended after the error. Receipt at shutdown:
+
+   [router] receipt: {"modelMix":{"anthropic/claude-sonnet-5-5":1,
+   "google/gemini-3.1-flash-lite":1},"switches":1,"cost":0.010463,
+   "input":4,"cacheRead":0,"cacheWrite":3606,"output":144}
+
+6. Harbor trial result (agent_result):
+
+   n_input_tokens  : 3610   (4 uncached + 3606 cache write)
+   n_cache_tokens  : 0
+   n_output_tokens : 144
+   cost_usd        : 0.010463
+   exception_info  : null
+   reward          : 0.0 (routing-path test only)
+   agent_execution : 13:08:30 -> 13:08:44 UTC
+
+Requirements check
+------------------
+1. Harbor starts                       PASS
+2. Pi 1.8.0 loads the router           PASS (line 1 above)
+3. Initial model selected              PASS (Sonnet 5.5)
+4. Genuine decision triggers a switch  PASS (cost ceiling from real cost)
+5. New model is actually called        PASS (Gemini request sent, 1488 ms)
+6. New model returns a real response   FAIL  (HTTP 400, no response)
+7. Usage and cost recorded             PARTIAL (Sonnet only; Gemini $0)
+8. Trace and receipt show both models  PASS (1 switch, mix has both)
+
+Cost: $0.010463 total. The approved cap was $0.50.
+
+Do not retry this run. The next attempt needs a fix or a decision about
+cross-provider tool history (see KNOWN_GAPS.md).
+
+FOLLOW-UP (2026-12-12): the history guard now blocks this kind of switch
+(`src/policy/history.ts`). A separate initial-Gemini run produced 15 real
+Gemini responses; see OBSERVED-2026-12-12-initial-gemini.txt. No real
+mid-turn switch was re-run.
+
+Trace note: .../agent/decisions.jsonl also contains 4 stale lines from the
+11:09 UTC local run, because the uploaded repo already had traces/decisions.jsonl.
+The lines for this run are ts 13:08:37 and 13:08:42.
