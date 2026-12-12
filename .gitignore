@@ -9,6 +9,7 @@ harness/real-provider/out/
 
 # dependencies
 node_modules/
+__pycache__/
 
 # backup of root-owned plugin dir (unreadable placeholder)
 plugin.bak/

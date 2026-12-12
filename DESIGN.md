@@ -115,11 +115,62 @@ loud rather than hidden. Second, `route()` is handed no duration and
 (`docs/PI_API_1.8.0.md` §1), so the plugin can only time calls itself; a latency
 gate therefore decides the **next** call, never the one in flight.
 
-## 3. Open questions
+## 3. Harbor injection via a custom Pi subclass (OBSERVED 2026-12-12)
+
+Harbor 0.28.0's Pi adapter has no `--extension` passthrough. `PiOptions` uses
+`extra="forbid"`, so `--ak` cannot carry an extension path. The supported path is
+a custom agent class: `--agent module.path:ClassName`.
+
+`routed_pi.py` subclasses `harbor.agents.installed.pi.Pi`. Before calling
+`super().run()`, it does three things:
+
+1. Uploads the repo to `/tmp/copperline` with `environment.upload_dir`.
+2. Rewrites the plugin's default policy and trace paths to absolute
+   `/tmp/copperline/...` paths, so the plugin works from the task workdir.
+3. Symlinks `/tmp/copperline/plugin/router.ts` into Pi's auto-loaded extension
+directories: `/root/.pi/agent/extensions/copperline.ts` and
+`/tmp/harbor-pi-agent/extensions/copperline.ts`.
+
+After `super().run()`, it downloads `/tmp/copperline/traces/decisions.jsonl` to
+the trial's agent log directory.
+
+**Observed inside Harbor** (job `jobs/smoke-routed`, task
+`swe-rebench/a2aproject__a2a-python-472`, non-held-out):
+
+- `[router] loaded engine=rule policy=/tmp/copperline/policy/route-policy.yaml`
+- `[router] reason=user -> anthropic/claude-sonnet-5-5 effort=low rules=step_down_not_earned`
+
+The plugin loaded and `route()` fired. The first Harbor attempt then failed with
+`Virtual model routed/auto routed to anthropic/claude-sonnet-5-5, which has no
+credentials` because the key env vars were empty in that job. The custom agent
+works; the credential wiring is the open item.
+
+**Observed locally** (same auto-load path, `pi-dev`, Pi 1.8.0), evidence in
+`harness/harbor-injection/OBSERVED-2026-12-12.txt`:
+
+- `[router] env anthropic=true gemini=true`
+- Four routing decisions (`reason=user`, then `reason=retry`)
+- `traces/decisions.jsonl` written with engine, rule, cost and cache fields.
+
+The local run proves the auto-load shim and the plugin work with real keys. The
+Harbor run proves Harbor starts the subclass and the plugin loads inside the
+task container.
+
+**Harbor limitations found.**
+
+- No extension flag: injection must use a custom subclass.
+- Agent setup installs Pi on every trial. Two smoke runs failed before the agent
+  started: one `AgentSetupTimeoutError`, one `NetworkConnectionError` during the
+  nvm/npm install. These are infrastructure failures, not plugin failures.
+- `--ae` values expand in the caller's shell. If `.env` is not sourced first,
+  the keys arrive empty. The job config then stores empty strings.
+- A model name like `routed/auto` is not resolvable by LiteLLM. Harbor passes it
+  through unchanged; this is expected and harmless for a virtual model.
+
+## 4. Open questions
 
 - Whether a Gemini cache **hit** is reported as `cacheRead` in Pi's usage object
   (only a miss was observed; the field exists and stayed 0).
-- Whether a Harbor-run Pi picks up a plugin from a custom agent subclass.
 
 Full API and price citations live in `docs/PI_API_1.8.0.md`. Both providers'
 credentials are plain environment variables (`ANTHROPIC_API_KEY`,

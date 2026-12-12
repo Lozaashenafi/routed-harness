@@ -86,6 +86,7 @@ export default function (pi: ExtensionAPI) {
 
   pi.on("session_start", async () => {
     console.error(`[router] loaded engine=${engine.name} policy=${policyPath}`);
+    console.error(`[router] env anthropic=${!!process.env.ANTHROPIC_API_KEY} gemini=${!!process.env.GEMINI_API_KEY}`);
   });
 
   pi.on("tool_call", async (event: any) => {

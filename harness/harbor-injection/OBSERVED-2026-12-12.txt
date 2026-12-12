@@ -1,0 +1,9 @@
+[auto-ext] loaded
+[router] loaded engine=rule policy=policy/route-policy.yaml
+[router] env anthropic=true gemini=true
+[router] reason=user -> anthropic/claude-sonnet-5-5 effort=low rules=step_down_not_earned
+[router] reason=retry -> anthropic/claude-sonnet-5-5 effort=low rules=step_down_not_earned
+[router] reason=retry -> anthropic/claude-sonnet-5-5 effort=low rules=step_down_not_earned
+[router] reason=retry -> anthropic/claude-sonnet-5-5 effort=low rules=step_down_not_earned
+Request timed out.
+[router] receipt: {"modelMix":{"anthropic/claude-sonnet-5-5":4},"switches":0,"cost":0,"input":0,"cacheRead":0,"cacheWrite":0,"output":0}
