@@ -9,8 +9,8 @@
   `harness/harbor-injection/OBSERVED-2026-12-12-429.txt`. A sliding-window
   limiter now targets 12/min (`src/rate/limiter.ts`), delays instead of
   dropping, and shares state across runs through `routed_pi.py`. It is covered
-  by unit and mock tests but **UNVERIFIED in a real Harbor run** after the
-  change. The recorded $0.0325 is priced usage, not a charge.
+  by unit and mock tests and **VERIFIED in a real Harbor run** (task 1 B rerun:
+  40 of 67 requests waited, no 429).
 - Concurrent Harbor runs are not safe with the shared rate-limit state file.
   Run the 15 trials one at a time.
 - The limiter only sees requests that go through the plugin. All official
@@ -39,16 +39,18 @@
   `routed_pi.py` now excludes `traces` from the upload and deletes the trace
   file in the container before the agent starts.
 - Harbor installs Pi on every trial; setup is slow and can fail before the agent
-  starts. The install now retries 3 times on network errors, and smoke runs use
-  a setup timeout multiplier of 4. This is still an infrastructure risk for the
-  15 benchmark runs.
-- The benchmark is not started: no held-out run exists yet, and `RESULTS.md`,
-  `FAILURES.md`, `CLAIMS.md` and `MEMO.md` have no Stage 7 data.
+  starts. The install now retries 3 times on any error, and smoke runs use a
+  setup timeout multiplier of 4. This is still an infrastructure risk: 4 of 13
+  attempted runs failed during setup with no API calls.
+- The benchmark is partially run: 4 of 15 planned runs completed. Tasks 3-5
+  did not complete any run. `RESULTS.md` records only completed runs.
 - Latency thresholds are placeholders with no arithmetic behind them.
 - Cost ceiling ($2.00) is loose vs. the measured tuning task (~38x).
 - Policy thresholds are PROPOSED, not agreed: ceiling $2.00, step-down after
   2 clean turns, step-up on the 3rd same-region edit, latency p50 12 s / p95
   35 s, and the `payments/` + `auth/` Sonnet floor. They were not changed for
   the benchmark.
-- Plugin source implemented in `plugin/router.ts` (Stages 1–6).
+- Plugin source implemented in `plugin/router.ts` (Stages 1-6).
 - No dotenv loader in the Pi bundle; `.env` must be exported manually.
+- Secret handoff verified: keys travel in a 0600 file, never in argv or
+  `docker exec -e`. Evidence: `jobs/official/nesquena__hermes-webui-330_interface/B2/.../agent/pi.txt`.

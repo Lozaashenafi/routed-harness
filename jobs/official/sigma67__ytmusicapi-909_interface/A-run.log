@@ -1,0 +1,7 @@
+config=A task=sigma67__ytmusicapi-909_interface model=anthropic/claude-sonnet-5-5
+rate limit: 12 requests/minute and 200000 input tokens/minute (free tier: 15 and 250000)
+rate state: runs/ratelimit/gemini.json (shared between runs)
+output: jobs/official/sigma67__ytmusicapi-909_interface/A
+run trials one at a time; do not run two of these concurrently
+LiteLLM could not resolve model 'routed/auto'; passing it unchanged to the agent. For an OpenAI-compatible endpoint, use openai/<model-id> with OPENAI_API_KEY and OPENAI_BASE_URL. Use --api-format if supported, or --api-key-name and --base-url to override the connection.
+LiteLLM could not resolve model 'routed/auto'; passing it unchanged to the agent. For an OpenAI-compatible endpoint, use openai/<model-id> with OPENAI_API_KEY and OPENAI_BASE_URL. Use --api-format if supported, or --api-key-name and --base-url to override the connection.
