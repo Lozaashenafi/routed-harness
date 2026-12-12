@@ -1,0 +1,30 @@
+config=B task=nesquena__hermes-webui-330_interface model=google/gemini-3.1-flash-lite
+rate limit: 12 requests/minute (free tier is 15)
+output: jobs/official/nesquena__hermes-webui-330_interface/B
+run trials one at a time; do not run two of these concurrently
+LiteLLM could not resolve model 'routed/auto'; passing it unchanged to the agent. For an OpenAI-compatible endpoint, use openai/<model-id> with OPENAI_API_KEY and OPENAI_BASE_URL. Use --api-format if supported, or --api-key-name and --base-url to override the connection.
+LiteLLM could not resolve model 'routed/auto'; passing it unchanged to the agent. For an OpenAI-compatible endpoint, use openai/<model-id> with OPENAI_API_KEY and OPENAI_BASE_URL. Use --api-format if supported, or --api-key-name and --base-url to override the connection.
+  1/1 Running trials... ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:04:21 0:00:00
+adhoc • pi • routed/auto
+┏━━━━━━━━┳━━━━━━━━━━━━┓
+┃ Trials ┃ Exceptions ┃
+┡━━━━━━━━╇━━━━━━━━━━━━┩
+│      0 │          1 │
+└────────┴────────────┘
+
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━┓
+┃ Exception                 ┃ Count ┃
+┡━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━┩
+│ NonZeroAgentExitCodeError │     1 │
+└───────────────────────────┴───────┘
+
+Job Info
+Total runtime: 4m 21s
+Results written to 
+jobs/official/nesquena__hermes-webui-330_interface/B/2026-12-12__18-05-03/result
+.json
+Inspect results by running `harbor view 
+jobs/official/nesquena__hermes-webui-330_interface/B`
+Share results by running `harbor upload 
+jobs/official/nesquena__hermes-webui-330_interface/B/2026-12-12__18-05-03`
+

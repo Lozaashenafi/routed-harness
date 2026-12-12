@@ -1,0 +1,32 @@
+config=B task=nesquena__hermes-webui-330_interface model=google/gemini-3.1-flash-lite
+rate limit: 12 requests/minute (free tier is 15)
+output: jobs/official/nesquena__hermes-webui-330_interface/B
+run trials one at a time; do not run two of these concurrently
+LiteLLM could not resolve model 'routed/auto'; passing it unchanged to the agent. For an OpenAI-compatible endpoint, use openai/<model-id> with OPENAI_API_KEY and OPENAI_BASE_URL. Use --api-format if supported, or --api-key-name and --base-url to override the connection.
+LiteLLM could not resolve model 'routed/auto'; passing it unchanged to the agent. For an OpenAI-compatible endpoint, use openai/<model-id> with OPENAI_API_KEY and OPENAI_BASE_URL. Use --api-format if supported, or --api-key-name and --base-url to override the connection.
+[routed_pi] rate state download failed: Engine cp failed ('e5aabecf247e:/tmp/copperline/runs/ratelimit/gemini.json' -> '/home/loza/Desktop/Mine/10acadamy/routed-harness/runs/ratelimit/gemini.json'): Error response from daemon: Could not find the file /tmp/copperline/runs/ratelimit/gemini.json in container e5aabecf247e
+
+  1/1 Mean: 0.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:04:52 0:00:00
+adhoc • pi • routed/auto
+┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
+┃ Trials ┃ Exceptions ┃  Mean ┃
+┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
+│      1 │          0 │ 0.000 │
+└────────┴────────────┴───────┘
+
+┏━━━━━━━━┳━━━━━━━┓
+┃ Reward ┃ Count ┃
+┡━━━━━━━━╇━━━━━━━┩
+│ 0.0    │     1 │
+└────────┴───────┘
+
+Job Info
+Total runtime: 4m 52s
+Results written to 
+jobs/official/nesquena__hermes-webui-330_interface/B/2026-12-12__18-10-55/result
+.json
+Inspect results by running `harbor view 
+jobs/official/nesquena__hermes-webui-330_interface/B`
+Share results by running `harbor upload 
+jobs/official/nesquena__hermes-webui-330_interface/B/2026-12-12__18-10-55`
+
