@@ -1,0 +1,285 @@
+{
+  "schema_version": "ATIF-v1.7",
+  "session_id": "01a26b58-0b31-77b0-af67-7d71d16d9bdb",
+  "agent": {
+    "name": "pi",
+    "version": "1.8.0",
+    "model_name": "routed/auto"
+  },
+  "steps": [
+    {
+      "step_id": 1,
+      "timestamp": "2026-12-12T17:41:03.057Z",
+      "source": "user",
+      "message": "/tmp/copier._vcs.clone... directories er not being deleted after failed update\n### Describe the problem\n\n/tmp/copier._vcs.clone... directories er not being deleted after failed update.\nWe run batch updates of almost 200 subprojects in CI piplines. If it fails a number of times the disk runs full.\nTo do the cleanup outside of copier requires locks because of parallel processes and unknown directory names.\n\n\n### Template\n\nAny template\n\n### To Reproduce\n\nrun `copier update` in a subproject, kill it before it finishes.\n\n\n\n### Logs\n\n```console\n\n```\n\n### Expected behavior\n\ntmp directories are always deleted (optionally left for investigation if an option is provided).\n\n### Screenshots/screencasts/logs\n\n_No response_\n\n### Operating system\n\nLinux\n\n### Operating system distribution and version\n\nFedora, CentOS, RHEL\n\n### Copier version\n\n9.14.3\n\n### Python version\n\n3.12.x,  3.13.11\n\n### Installation method\n\npip+pypi\n\n### Additional context\n\nuv installed also fails",
+      "extra": {
+        "pi_event_id": "8e8df0b9",
+        "pi_parent_id": "af766d65"
+      }
+    },
+    {
+      "step_id": 2,
+      "timestamp": "2026-12-12T17:41:05.786Z",
+      "source": "agent",
+      "model_name": "routed/auto",
+      "message": "",
+      "tool_calls": [
+        {
+          "tool_call_id": "toolu_016C1X74Euq7FN8m1kLT8atT",
+          "function_name": "bash",
+          "arguments": {
+            "command": "cd /testbed/copier && grep -rn \"clone\\|mkdtemp\\|TemporaryDirectory\\|atexit\" --include=*.py . | grep -v \"^./_cli\" | head -40",
+            "timeout": 20
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "toolu_016C1X74Euq7FN8m1kLT8atT",
+            "content": "./_template.py:28:from ._vcs import clone, get_git, get_latest_tag, get_repo\n./_template.py:225:        if temp_clone := self._temp_clone():\n./_template.py:228:                    temp_clone,\n./_template.py:234:                    temp_clone,\n./_template.py:239:    def _temp_clone(self) -> Path | None:\n./_template.py:240:        \"\"\"Get the path to the temporary clone of the template.\n./_template.py:242:        If the template hasn't yet been cloned, or if it was a local template,\n./_template.py:243:        then there's no temporary clone and this will return `None`.\n./_template.py:250:        if (clone_path := self.local_abspath) != original_path:\n./_template.py:251:            return clone_path\n./_template.py:566:        This may clone it if `url` points to a VCS-tracked template.\n./_template.py:572:                clone(\n./_vcs.py:9:from tempfile import TemporaryDirectory, mkdtemp\n./_vcs.py:95:    with TemporaryDirectory(prefix=f\"{__name__}.is_git_bundle.\") as dirname:\n./_vcs.py:178:def clone(url: str, ref: str = \"HEAD\") -> str:\n./_vcs.py:193:    location = mkdtemp(prefix=f\"{__name__}.clone.\")\n./_vcs.py:194:    _clone = git[\"clone\", \"--no-checkout\", url, location]\n./_vcs.py:195:    # Faster clones if possible\n./_vcs.py:203:                f\"The repository '{url}' is a shallow clone, this might lead to unexpected \"\n./_vcs.py:208:            _clone = _clone[\"--filter=blob:none\"]\n./_vcs.py:209:    _clone()\n./_main.py:20:from tempfile import TemporaryDirectory\n./_main.py:1212:        It points to the cloned template local abspath + the rendered subdir, if any.\n./_main.py:1351:            TemporaryDirectory(\n./_main.py:1354:            TemporaryDirectory(\n./errors.py:223:    \"\"\"The template repository is a shallow clone.\"\"\"",
+            "extra": {
+              "tool_name": "bash",
+              "is_error": false
+            }
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 2671,
+        "completion_tokens": 134,
+        "cached_tokens": 0,
+        "cost_usd": 0.0080155,
+        "extra": {
+          "cache_write_tokens": 2667,
+          "reasoning_tokens": 0,
+          "pi_total_tokens": 2805
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "2d857541",
+        "pi_parent_id": "f86c4552",
+        "provider": "anthropic",
+        "api": "anthropic-messages",
+        "response_id": "msg_011ChxF31TVQMv73bkmVmNev",
+        "response_model": null,
+        "stop_reason": "toolUse",
+        "raw_stop_reason": "tool_use"
+      }
+    },
+    {
+      "step_id": 3,
+      "timestamp": "2026-12-12T17:41:06.923Z",
+      "source": "agent",
+      "model_name": "routed/auto",
+      "message": "",
+      "tool_calls": [
+        {
+          "tool_call_id": "toolu_01GUd4VZdPxTAAWAWfb6a7wB",
+          "function_name": "bash",
+          "arguments": {
+            "command": "cd /testbed/copier && sed -n 185,225p _vcs.py; sed -n 215,240p _template.py",
+            "timeout": 20
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "toolu_01GUd4VZdPxTAAWAWfb6a7wB",
+            "content": "url:\n            Git-parseable URL of the repo. As returned by\n            [get_repo][copier.vcs.get_repo].\n        ref:\n            Reference to checkout. For Git repos, defaults to `HEAD`.\n    \"\"\"\n    git = get_git()\n    git_version = get_git_version()\n    location = mkdtemp(prefix=f\"{__name__}.clone.\")\n    _clone = git[\"clone\", \"--no-checkout\", url, location]\n    # Faster clones if possible\n    if git_version >= Version(\"2.27\"):\n        if url_match := re.match(\"(file://)?(.*)\", url):\n            file_url = url_match.groups()[-1]\n        else:\n            file_url = url\n        if is_git_shallow_repo(file_url):\n            warn(\n                f\"The repository '{url}' is a shallow clone, this might lead to unexpected \"\n                \"failure or unusually high resource consumption.\",\n                ShallowCloneWarning,\n            )\n        else:\n            _clone = _clone[\"--filter=blob:none\"]\n    _clone()\n    # Include dirty changes if checking out a local HEAD\n    url_abspath = Path(url).absolute()\n    if ref == \"HEAD\" and url_abspath.is_dir():\n        is_dirty = False\n        with local.cwd(url):\n            is_dirty = bool(git(\"status\", \"--porcelain\").strip())\n        if is_dirty:\n            with local.cwd(location):\n                git(\"--git-dir=.git\", f\"--work-tree={url_abspath}\", \"add\", \"-A\")\n                git(\n                    \"--git-dir=.git\",\n                    f\"--work-tree={url_abspath}\",\n                    \"commit\",\n                    \"-m\",\n                    \"Copier automated commit for draft changes\",\n                    \"--no-verify\",\n\n            Helpful if you want to test templates before doing a proper release, but you\n            need some features that require a proper PEP440 version identifier.\n    \"\"\"\n\n    url: str\n    ref: str | None = None\n    use_prereleases: bool = False\n\n    def _cleanup(self) -> None:\n        if temp_clone := self._temp_clone():\n            if sys.version_info >= (3, 12):\n                rmtree(\n                    temp_clone,\n                    ignore_errors=False,\n                    onexc=handle_remove_readonly,\n                )\n            else:\n                rmtree(\n                    temp_clone,\n                    ignore_errors=False,\n                    onerror=handle_remove_readonly,\n                )\n\n    def _temp_clone(self) -> Path | None:\n        \"\"\"Get the path to the temporary clone of the template.",
+            "extra": {
+              "tool_name": "bash",
+              "is_error": false
+            }
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 3523,
+        "completion_tokens": 107,
+        "cached_tokens": 2667,
+        "cost_usd": 0.0034757000000000004,
+        "extra": {
+          "cache_write_tokens": 854,
+          "reasoning_tokens": 0,
+          "pi_total_tokens": 3630
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "f6887b26",
+        "pi_parent_id": "62582011",
+        "provider": "anthropic",
+        "api": "anthropic-messages",
+        "response_id": "msg_011ChxF39XfTk5fLfGW6Cpbp",
+        "response_model": null,
+        "stop_reason": "toolUse",
+        "raw_stop_reason": "tool_use"
+      }
+    },
+    {
+      "step_id": 4,
+      "timestamp": "2026-12-12T17:41:09.511Z",
+      "source": "agent",
+      "model_name": "routed/auto",
+      "message": "",
+      "reasoning_content": "I'm checking where the cleanup function gets called, since it may only run on success. I'm thinking about adding cleanup on failure in clone, and maybe registering atexit and a signal handler, though SIGTERM won't trigger atexit.",
+      "tool_calls": [
+        {
+          "tool_call_id": "toolu_01WFmJ6v7nihKn9tfK9deLHg",
+          "function_name": "bash",
+          "arguments": {
+            "command": "cd /testbed/copier && grep -n \"_cleanup\\|def __exit__\\|def __enter__\" *.py; sed -n 226,300p _vcs.py",
+            "timeout": 20
+          }
+        },
+        {
+          "tool_call_id": "toolu_014MUaQAhtWENr8vznWmFJ3X",
+          "function_name": "bash",
+          "arguments": {
+            "command": "cd /testbed/copier && grep -n \"def run_update\" -A75 _main.py | grep -n \"Worker\\|with \\|template\\|try\\|finally\"",
+            "timeout": 20
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "toolu_01WFmJ6v7nihKn9tfK9deLHg",
+            "content": "_main.py:256:    _cleanup_hooks: list[Callable[[], None]] = field(default_factory=list, init=False)\n_main.py:258:    def __enter__(self) -> Worker:\n_main.py:263:    def __exit__(self, type: None, value: None, traceback: None) -> None: ...\n_main.py:266:    def __exit__(\n_main.py:270:    def __exit__(\n_main.py:281:                self._cleanup()\n_main.py:284:        self._cleanup()\n_main.py:286:    def _cleanup(self) -> None:\n_main.py:288:        for method in self._cleanup_hooks:\n_main.py:1193:        self._cleanup_hooks.append(result._cleanup)\n_main.py:1205:        self._cleanup_hooks.append(result._cleanup)\n_subproject.py:37:    _cleanup_hooks: list[Callable[[], None]] = field(default_factory=list, init=False)\n_subproject.py:51:    def _cleanup(self) -> None:\n_subproject.py:53:        for method in self._cleanup_hooks:\n_subproject.py:80:            self._cleanup_hooks.append(result._cleanup)\n_template.py:224:    def _cleanup(self) -> None:\n                    \"--no-gpg-sign\",\n                )\n                warn(\n                    \"Dirty template changes included automatically.\",\n                    DirtyLocalWarning,\n                )\n\n    with local.cwd(location):\n        ## The `git checkout -f <ref>` command doesn't works when repo is local, dirty\n        ## and core.fsmonitor is enabled\n        ## ref: https://github.com/copier-org/copier/issues/1887\n        git(\"-c\", \"core.fsmonitor=false\", \"checkout\", \"-f\", ref)\n        git(\"submodule\", \"update\", \"--checkout\", \"--init\", \"--recursive\", \"--force\")\n\n    return location\n\n\ndef valid_version(version_: str) -> bool:\n    \"\"\"Tell if a string is a valid [PEP 440][] version specifier.\n\n    [PEP 440]: https://peps.python.org/pep-0440/\n    \"\"\"\n    try:\n        version.parse(version_)\n    except InvalidVersion:\n        return False\n    return True",
+            "extra": {
+              "tool_name": "bash",
+              "is_error": false
+            }
+          },
+          {
+            "source_call_id": "toolu_014MUaQAhtWENr8vznWmFJ3X",
+            "content": "15:1301-                \"Please commit or stash your local changes and retry.\"\n17:1303-        if self.subproject.template is None or self.subproject.template.ref is None:\n19:1305-                \"Cannot update because cannot obtain old template references \"\n22:1308-        if self.template.commit is None:\n24:1310-                \"Updating is only supported in git-tracked templates.\"\n26:1312-        if not self.subproject.template.version:\n30:1316-        if not self.template.version:\n31:1317-            raise UserMessageError(\"Cannot update: version from template not detected.\")\n32:1318-        if self.subproject.template.version > self.template.version:\n34:1320-                f\"You are downgrading from {self.subproject.template.version} to {self.template.version}. \"\n42:1328-        self._print_message(self.template.message_before_update)\n43:1329-        self._print_template_update_info(self.subproject.template)\n44:1330-        with suppress(AttributeError):\n46:1332-            # is regenerated to re-render templates.\n50:1336-        self._print_message(self.template.message_after_update)\n64:1350-        with (\n72:1358-            # Copy old template into a temporary destination\n73:1359-            with replace(\n99:1789-) -> Worker:\n100:1790-    \"\"\"Update a subproject, from its template.\"\"\"\n101:1791-    with Worker(\n143:1833-    the latest version of the template available.\n147:1837-    with Worker(",
+            "extra": {
+              "tool_name": "bash",
+              "is_error": false
+            }
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 4474,
+        "completion_tokens": 318,
+        "cached_tokens": 3521,
+        "cost_usd": 0.0059136,
+        "extra": {
+          "cache_write_tokens": 951,
+          "reasoning_tokens": 79,
+          "pi_total_tokens": 4792
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "e443c6fe",
+        "pi_parent_id": "4bb32239",
+        "provider": "anthropic",
+        "api": "anthropic-messages",
+        "response_id": "msg_011ChxF3EgUSu54nAN8eXEsf",
+        "response_model": null,
+        "stop_reason": "toolUse",
+        "raw_stop_reason": "tool_use"
+      }
+    },
+    {
+      "step_id": 5,
+      "timestamp": "2026-12-12T17:41:13.212Z",
+      "source": "agent",
+      "model_name": "routed/auto",
+      "message": "",
+      "reasoning_content": "I'm weighing two fixes for the leak: wrapping the clone step in a try/except so a partial failure still cleans up, and handling SIGTERM so it triggers a clean exit. Worker's exit path already covers normal shutdown, so I'm considering whether the SIGTERM handler belongs in the CLI or in Worker.__enter__.\n\nI'm going to simplify it by wrapping the clone step itself, so a partial failure still gets cleaned up.",
+      "tool_calls": [
+        {
+          "tool_call_id": "toolu_01NadM9v8z9kDKgB42qFuMGp",
+          "function_name": "bash",
+          "arguments": {
+            "command": "cd /testbed/copier && python - <<'E'\ns=open('_vcs.py').read()\na=s.index('    _clone = git[\"clone\"')\nb=s.index('    return location\\n',a)\nbody=s[a:b]\nbody=''.join(('    '+l if l.strip() else l) for l in body.splitlines(True))\ns=s[:a]+\"    try:\\n\"+body.rstrip('\\n')+\"\\n    except BaseException:\\n        shutil.rmtree(location, ignore_errors=True)\\n        raise\\n\\n\"+s[b:]\nif '\\nimport shutil' not in s: s=s.replace('import re\\n','import re\\nimport shutil\\n',1)\nopen('_vcs.py','w').write(s)\nE\ngrep -n \"^import\" _vcs.py; grep -n \"def main\\|def run\" _cli.py | head",
+            "timeout": 20
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "toolu_01NadM9v8z9kDKgB42qFuMGp",
+            "content": "5:import re\n6:import shutil\n7:import sys\n243:    def main(self, template_src: str, destination_path: str) -> int:\n322:    def main(self, destination_path: cli.ExistingDirectory = \".\") -> int:\n405:    def main(self, destination_path: cli.ExistingDirectory = \".\") -> int:\n488:    def main(self, destination_path: cli.ExistingDirectory = \".\") -> int:",
+            "extra": {
+              "tool_name": "bash",
+              "is_error": false
+            }
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 6043,
+        "completion_tokens": 514,
+        "cached_tokens": 4472,
+        "cost_usd": 0.0095137,
+        "extra": {
+          "cache_write_tokens": 1569,
+          "reasoning_tokens": 168,
+          "pi_total_tokens": 6557
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "866fdb45",
+        "pi_parent_id": "dee0cb70",
+        "provider": "anthropic",
+        "api": "anthropic-messages",
+        "response_id": "msg_011ChxF3RXqdQ3SznHi9N79H",
+        "response_model": null,
+        "stop_reason": "toolUse",
+        "raw_stop_reason": "tool_use"
+      }
+    },
+    {
+      "step_id": 6,
+      "timestamp": "2026-12-12T17:41:16.279Z",
+      "source": "agent",
+      "model_name": "routed/auto",
+      "message": "I changed `clone()` in `copier/_vcs.py` so it deletes its temporary directory if anything goes wrong during or after the clone. That covers a failed `git clone` and a Ctrl-C (`KeyboardInterrupt`) partway through. I haven't run the tests or tried it against a real failed update.\n\n`Worker` already removes the clone through `__exit__` when an update finishes or fails normally. The leak you saw came from errors inside `clone()`, before that cleanup could run.\n\nKilling the process with SIGTERM or SIGKILL still leaves the directory behind, because Python never gets to run any cleanup. I didn't add a SIGTERM handler because it would change signal handling for anyone using copier as a library. If your CI kills jobs with SIGTERM, that's the next fix to make. I haven't added the \"keep the directory for investigation\" option either.",
+      "reasoning_content": "I'm weighing whether to add a SIGTERM handler inside Worker.__enter__ or in _main, but both feel too invasive for this change, so I'll leave it out and mention it in my answer.",
+      "metrics": {
+        "prompt_tokens": 6705,
+        "completion_tokens": 336,
+        "cached_tokens": 6041,
+        "cost_usd": 0.005623100000000001,
+        "extra": {
+          "cache_write_tokens": 662,
+          "reasoning_tokens": 50,
+          "pi_total_tokens": 7041
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "37d25c8b",
+        "pi_parent_id": "aabdfe59",
+        "provider": "anthropic",
+        "api": "anthropic-messages",
+        "response_id": "msg_011ChxF3hLrCaLYLYAk8zEtx",
+        "response_model": null,
+        "stop_reason": "stop",
+        "raw_stop_reason": "end_turn"
+      }
+    }
+  ],
+  "final_metrics": {
+    "total_prompt_tokens": 23416,
+    "total_completion_tokens": 1409,
+    "total_cached_tokens": 16701,
+    "total_cost_usd": 0.0325416,
+    "total_steps": 6,
+    "extra": {
+      "cache_write_tokens": 6703,
+      "reasoning_tokens": 297,
+      "pi_total_tokens": 24825
+    }
+  }
+}

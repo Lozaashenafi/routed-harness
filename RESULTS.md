@@ -4,34 +4,53 @@ Official held-out benchmark (5 tasks x 3 configs = 15 planned). Runs are
 sequential. Costs are local price-table estimates from Pi session logs, not
 provider invoices. Full artifacts under `jobs/official/`.
 
-## Completed runs
+## Valid completed runs (10 of 15)
 
-| Task | Config | Model | Requests | Reward | Est. cost (USD) | Trace |
-|---|---|---|---|---|---|---|
-| nesquena__hermes-webui-330_interface | A (Claude) | anthropic/claude-sonnet-5-5 | 6 | 0.0 | 0.0658534 | jobs/official/.../A/.../agent/decisions.jsonl |
-| nesquena__hermes-webui-330_interface | B (Gemini) rerun | google/gemini-3.1-flash-lite | 67 | 0.0 | 0.1211204 | jobs/official/.../B2/.../agent/decisions.jsonl |
-| nesquena__hermes-webui-330_interface | Best (routed) | anthropic/claude-sonnet-5-5 | 7 | 0.0 | 0.0692961 | jobs/official/.../Best/.../agent/decisions.jsonl |
-| pyinfra-dev__pyinfra-1679_interface | A (Claude) | anthropic/claude-sonnet-5-5 | 3 | 0.0 | 0.0353662 | jobs/official/.../A/.../agent/decisions.jsonl |
+| Task | Config | Model | Requests | Reward | Est. cost (USD) |
+|---|---|---|---|---|---|
+| nesquena__hermes-webui-330_interface | A (Claude) | anthropic/claude-sonnet-5-5 | 6 | 0.0 | 0.0658534 |
+| nesquena__hermes-webui-330_interface | B (Gemini) rerun | google/gemini-3.1-flash-lite | 67 | 0.0 | 0.1211204 |
+| nesquena__hermes-webui-330_interface | Best (routed) | anthropic/claude-sonnet-5-5 | 7 | 0.0 | 0.0692961 |
+| pyinfra-dev__pyinfra-1679_interface | A (Claude) | anthropic/claude-sonnet-5-5 | 3 | 0.0 | 0.0353662 |
+| pyinfra-dev__pyinfra-1679_interface | B (Gemini) att 1 | google/gemini-3.1-flash-lite | 11 | 0.0 | 0.0381866 |
+| pyinfra-dev__pyinfra-1679_interface | B (Gemini) att 2 | google/gemini-3.1-flash-lite | 21 | 0.0 | 0.0254446 |
+| pyinfra-dev__pyinfra-1679_interface | Best (routed) | anthropic/claude-sonnet-5-5 | 5 | 0.0 | 0.0299761 |
+| copier-org__copier-2646 | A (Claude) | anthropic/claude-sonnet-5-5 | 6 | 1.0 | 0.0400566 |
+| olofk__fusesoc-776_interface | A (Claude) | anthropic/claude-sonnet-5-5 | 5 | 1.0 | 0.0315763 |
+| sigma67__ytmusicapi-909_interface | A (Claude) | anthropic/claude-sonnet-5-5 | 6 | 0.0 | 0.0570531 |
 
-## Failed or invalid runs
+## Invalid runs (completed but not usable)
 
 | Task | Config | Reason | API calls? |
 |---|---|---|---|
-| nesquena__hermes-webui-330_interface | B (attempt 1) | npm install failed in setup | no |
-| nesquena__hermes-webui-330_interface | B (attempt 2) | Gemini free-tier TPM quota (HTTP 429) after 11 requests | yes (invalid) |
-| pyinfra-dev__pyinfra-1679_interface | B (x3) | npm install failed in setup | no |
-| pyinfra-dev__pyinfra-1679_interface | Best (x1) | npm install failed in setup | no |
-| copier-org__copier-2646 | A | setup failed before install (empty trial log) | no |
-| olofk__fusesoc-776_interface | A | setup failed before install (empty trial log) | no |
-| sigma67__ytmusicapi-909_interface | A | setup failed before install (empty trial log) | no |
+| nesquena__hermes-webui-330_interface | B (second attempt) | Gemini free-tier TPM quota (HTTP 429) after 11 requests | yes (invalid) |
+
+## Failed setup (no trial-level result, no agent, no API calls)
+
+| Task | Config | Attempt | Symptom |
+|---|---|---|---|
+| nesquena__hermes-webui-330_interface | B | 1 | npm install of Pi failed |
+| copier-org__copier-2646 | B | 1 | npm install / early failure (520-byte trial.log) |
+| copier-org__copier-2646 | B | 2 | npm install / early failure (520-byte trial.log) |
+| copier-org__copier-2646 | Best | 1 | early failure (empty trial.log) |
+| olofk__fusesoc-776_interface | B | 1 | early failure (0-byte trial.log) |
+| olofk__fusesoc-776_interface | B | 2 | early failure (520-byte trial.log) |
+| olofk__fusesoc-776_interface | Best | 1 | early failure (empty output dir) |
 
 ## Not yet run
 
-Tasks 3, 4 and 5 (B and Best for task 2) are not yet run because of the
-environment setup failures above.
+| Task | Config | Reason |
+|---|---|---|
+| sigma67__ytmusicapi-909_interface | B | Environment degraded; not started |
+| sigma67__ytmusicapi-909_interface | Best | Environment degraded; not started |
 
-## Totals (completed agent runs only)
+## Totals
 
-- Completed runs: 4 (A x2, B rerun x1, Best x1).
-- Total estimated cost: ~0.29164 USD (sum of the four rows above).
-- All rewards: 0.0. No task passed verification.
+- Valid completed runs: 10 of 15 planned.
+- Invalid runs: 1.
+- Failed setup: 7.
+- Not run: 2.
+- Total estimated cost (valid runs): ~0.51393 USD.
+- Passes: 2 (copier A, fusesoc A). All other valid runs: reward 0.0.
+- No pass-to-pass failures in any valid run.
+- The benchmark is NOT complete: 5 of 15 configurations lack valid trial-level results.

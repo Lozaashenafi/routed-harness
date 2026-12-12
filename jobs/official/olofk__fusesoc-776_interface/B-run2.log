@@ -1,0 +1,33 @@
+config=B task=olofk__fusesoc-776_interface model=google/gemini-3.1-flash-lite
+rate limit: 12 requests/minute and 200000 input tokens/minute (free tier: 15 and 250000)
+rate state: runs/ratelimit/gemini.json (shared between runs)
+output: jobs/official/olofk__fusesoc-776_interface/B
+run trials one at a time; do not run two of these concurrently
+LiteLLM could not resolve model 'routed/auto'; passing it unchanged to the agent. For an OpenAI-compatible endpoint, use openai/<model-id> with OPENAI_API_KEY and OPENAI_BASE_URL. Use --api-format if supported, or --api-key-name and --base-url to override the connection.
+LiteLLM could not resolve model 'routed/auto'; passing it unchanged to the agent. For an OpenAI-compatible endpoint, use openai/<model-id> with OPENAI_API_KEY and OPENAI_BASE_URL. Use --api-format if supported, or --api-key-name and --base-url to override the connection.
+[routed_pi] rate state uploaded from /home/loza/Desktop/Mine/10acadamy/routed-harness/runs/ratelimit/gemini.json
+[routed_pi] secrets file uploaded (mode 0600)
+[routed_pi] rate state saved to /home/loza/Desktop/Mine/10acadamy/routed-harness/runs/ratelimit/gemini.json
+  1/1 Mean: 1.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:06:40 0:00:00
+adhoc • pi • routed/auto
+┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
+┃ Trials ┃ Exceptions ┃  Mean ┃
+┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
+│      1 │          0 │ 1.000 │
+└────────┴────────────┴───────┘
+
+┏━━━━━━━━┳━━━━━━━┓
+┃ Reward ┃ Count ┃
+┡━━━━━━━━╇━━━━━━━┩
+│ 1.0    │     1 │
+└────────┴───────┘
+
+Job Info
+Total runtime: 6m 40s
+Results written to 
+jobs/official/olofk__fusesoc-776_interface/B/2026-12-12__20-35-02/result.json
+Inspect results by running `harbor view 
+jobs/official/olofk__fusesoc-776_interface/B`
+Share results by running `harbor upload 
+jobs/official/olofk__fusesoc-776_interface/B/2026-12-12__20-35-02`
+

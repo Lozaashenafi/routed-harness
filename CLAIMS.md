@@ -35,10 +35,12 @@ Evidence-backed claims. Each cites file + line or URL + date read.
   no HTTP 429. Evidence: `.../B2/.../agent/decisions.jsonl`.
 - Pinned mode writes a trace entry with `engine: "pinned"` in all runs.
 - All completed runs stayed on the pinned model for every request (67 Gemini in
-  B rerun; 6/7 Claude in task 1 A/Best; 3 Claude in task 2 A).
-- No pass-to-pass failures in any completed run. Every failure is a task
-  test that the agent did not solve.
-- The task agent (Gemini Flash-Lite) did not solve the onboarding tests in
-  task 1, in either the quota run or the clean rerun.
-- Setup is an infrastructure risk: npm install of Pi failed in 4 of the 13
-  attempted runs. No API calls were made in those runs.
+  B rerun; 6/7 Claude in task 1 A/Best; 3 Claude in task 2 A; 5-6 Claude in
+  tasks 3-5 A; 11-21 Gemini in task 2 B).
+- No pass-to-pass failures in any valid run. Every failure is a task
+  test that the agent did not solve (or a test-environment error).
+- Setup is now the main blocker: 7 of the last 8 attempted runs failed
+  during environment setup with no API calls. The first 12 attempts had 1 failure.
+- Two tasks passed verification (copier A, fusesoc A), both with Claude Sonnet 5.5
+  at ~$0.04 and ~$0.03 respectively.
+- The benchmark is incomplete: 10 of 15 configurations have valid results.

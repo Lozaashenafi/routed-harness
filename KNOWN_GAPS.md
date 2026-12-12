@@ -40,10 +40,11 @@
   file in the container before the agent starts.
 - Harbor installs Pi on every trial; setup is slow and can fail before the agent
   starts. The install now retries 3 times on any error, and smoke runs use a
-  setup timeout multiplier of 4. This is still an infrastructure risk: 4 of 13
-  attempted runs failed during setup with no API calls.
-- The benchmark is partially run: 4 of 15 planned runs completed. Tasks 3-5
-  did not complete any run. `RESULTS.md` records only completed runs.
+  setup timeout multiplier of 4. This is now the main blocker: 7 of the last 8
+  attempted runs failed during environment setup (0-byte to 520-byte trial.log).
+  The npm debug log could not be captured because the container was destroyed.
+- The benchmark is incomplete: 10 of 15 planned runs have valid trial-level
+  results. 5 configurations lack valid results (3 failed setup, 2 not started).
 - Latency thresholds are placeholders with no arithmetic behind them.
 - Cost ceiling ($2.00) is loose vs. the measured tuning task (~38x).
 - Policy thresholds are PROPOSED, not agreed: ceiling $2.00, step-down after
@@ -54,3 +55,6 @@
 - No dotenv loader in the Pi bundle; `.env` must be exported manually.
 - Secret handoff verified: keys travel in a 0600 file, never in argv or
   `docker exec -e`. Evidence: `jobs/official/nesquena__hermes-webui-330_interface/B2/.../agent/pi.txt`.
+- Harbor job-level `result.json` is stale (written before finalization). Use the
+  trial-level `result.json` for rewards, cost and model. The trial-level
+  `agent/decisions.jsonl` is the source of truth for request-level routing.
