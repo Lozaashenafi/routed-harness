@@ -28,9 +28,11 @@ pending user confirmation (see `DESIGN.md` §2).
 
 ## Latency gate
 
-- **p50 > 12s or p95 > 35s (PROPOSED, placeholder).** Decides the *next* call
-  only, since `route()` receives no duration and `after_provider_response`
-  carries status + headers only.
+- **p50 > 12s or p95 > 35s (PROPOSED, placeholder).** NOT ENFORCED. The value
+  is loaded and validated and `/route` prints it, but no code reads it to pick
+  a model. `route()` runs before the call and gets no duration, and
+  `after_provider_response` carries status + headers only. The measured call
+  p50/p95 per run is in `RESULTS.md`; it is reported, not acted on.
 
 ## Provider rate limit (protective control, not a routing threshold)
 

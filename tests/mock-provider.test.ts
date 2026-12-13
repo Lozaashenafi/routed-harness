@@ -392,10 +392,17 @@ test("trace records every call and the receipt shows both models, switches and c
   assert.match(text, /total cost \(actual\): \$0\.010060/);
   // cache hit rate = 2000 / (1000 + 2000 + 0)
   assert.match(text, /cache hit rate: 66\.7%/);
+  // What the same tokens would cost pinned to A: 4000 in @2.00 +
+  // 8000 cacheRead @0.10 + 400 out @10.00 = $0.012800
+  assert.match(text, /pinned-A cost \(estimate\): \$0\.012800/);
+  assert.match(text, /pinned-A model: anthropic\/claude-sonnet-5-5/);
 
   const statusText = await h.status();
-  assert.match(statusText, /current=anthropic\/claude-sonnet-5-5/);
-  assert.match(statusText, /why=anthropic\/claude-sonnet-5-5/);
+  // /route must explain the decision in plain language, not only counters.
+  assert.match(statusText, /Routing is on\. The last call used anthropic\/claude-sonnet-5-5/);
+  assert.match(statusText, /The rule engine suggested anthropic\/claude-sonnet-5-5 because: failed_tests/);
+  assert.match(statusText, /What the policy allows:/);
+  assert.match(statusText, /latency target: p50 12000 ms \/ p95 35000 ms \(documented, not enforced on routing\)/);
 });
 
 test("provider error: the failure surfaces, records no usage, and a retry steps up", async () => {

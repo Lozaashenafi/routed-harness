@@ -10,10 +10,18 @@ harness/real-provider/out/
 # dependencies
 node_modules/
 __pycache__/
+*.pyc
+.pytest_cache/
 
 # provider rate-limit state (runtime, shared across runs)
 runs/ratelimit/
 
+# temporary secrets dirs from test runs
+tmpsec-*/
+
 # backup of root-owned plugin dir (unreadable placeholder)
 plugin.bak/
-node_modules/
+
+# local tool state
+.freebuff/
+.DS_Store

@@ -2,6 +2,7 @@ import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { loadPolicy } from "../src/policy/loader.ts";
+import type { PolicyConfig } from "../src/policy/types.ts";
 import { evaluatePolicy } from "../src/policy/evaluator.ts";
 import { createEngine } from "../src/engines/registry.ts";
 import { estimateSwitchCost } from "../src/cost/estimator.ts";
@@ -42,7 +43,15 @@ interface RouterState {
   totalCacheWrite: number;
   switchCount: number;
   modelMix: Record<string, number>;
-  lastDecision?: { model: string; effort: string; ts: string };
+  lastDecision?: {
+    model: string;
+    effort: string;
+    ts: string;
+    proposed?: string;
+    appliedRules?: string[];
+    engineReason?: string;
+    changed?: boolean;
+  };
 }
 
 function defaultState(): RouterState {
@@ -75,6 +84,25 @@ function splitModel(m: string): [string, string] {
   const i = m.indexOf("/");
   if (i < 0) return ["anthropic", m];
   return [m.slice(0, i), m.slice(i + 1)];
+}
+
+// Price a token mix at one model's rows. Used only for the receipt's
+// "what if we had pinned the strong model" comparison; the run's actual cost
+// always comes from Pi usage (state.costSoFar).
+function costAtPrices(
+  policy: PolicyConfig,
+  model: string,
+  tokens: { input: number; cacheRead: number; cacheWrite: number; output: number },
+): number | null {
+  const row = policy.prices[model];
+  if (!row) return null;
+  const write = row.cache_write_5m ?? row.input * 1.25;
+  return (
+    (tokens.input / 1e6) * row.input +
+    (tokens.cacheRead / 1e6) * row.cache_read +
+    (tokens.cacheWrite / 1e6) * write +
+    (tokens.output / 1e6) * row.output
+  );
 }
 
 // Conservative prompt-size estimate for the provider token budget. The
@@ -200,7 +228,15 @@ export default function (pi: ExtensionAPI) {
         state.currentProvider = p;
         state.currentId = i;
         state.modelMix[pinned] = (state.modelMix[pinned] ?? 0) + 1;
-        state.lastDecision = { model: pinned, effort: "medium", ts: new Date().toISOString() };
+        state.lastDecision = {
+          model: pinned,
+          effort: "medium",
+          ts: new Date().toISOString(),
+          proposed: pinned,
+          appliedRules: [],
+          engineReason: "pinned mode: routing is disabled",
+          changed: false,
+        };
         trace({
           ts: state.lastDecision.ts,
           reason: request?.reason,
@@ -331,7 +367,15 @@ export default function (pi: ExtensionAPI) {
         cacheWarm: est.cacheWarm,
         signals,
       };
-      state.lastDecision = { model: finalModel, effort: thinkingLevel, ts: record.ts };
+      state.lastDecision = {
+        model: finalModel,
+        effort: thinkingLevel,
+        ts: record.ts,
+        proposed: rec.model,
+        appliedRules,
+        engineReason: rec.reason,
+        changed: record.changed,
+      };
       state.currentProvider = prov;
       state.currentId = id;
       if (!isInitialRequest && finalModel !== currentPolicyModel) state.switchCount += 1;
@@ -352,20 +396,73 @@ export default function (pi: ExtensionAPI) {
     else console.error(text);
   }
 
+  // Plain-language line for a policy rule. The rule names come straight from
+  // the evaluator, so this list must stay in step with src/policy/evaluator.ts.
+  function ruleSentence(rule: string): string {
+    switch (rule) {
+      case "model_not_allowed":
+        return `The suggestion named a model that the policy does not allow, so I kept ${state.currentProvider}/${state.currentId}.`;
+      case "cost_ceiling":
+        return `This task has passed the $${policy.ceiling_usd} cost ceiling, so I moved to the cheap model and stay there.`;
+      case "sensitive_path_floor":
+        return `A protected path (${policy.floors.paths.join(" or ")}) was touched, so the strong model is required.`;
+      case "step_up":
+        return "The agent is editing the same area again, so I moved up to the strong model.";
+      case "step_down_not_earned":
+        return `The work looks routine but ${state.cleanTurns} clean turn(s) is below the required ${policy.step_down_clean_turns}, so I kept the strong model.`;
+      case "transition_not_allowed":
+        return "A switch in this direction is not allowed at this point in the turn, so I kept the current model.";
+      case "cross_provider_history":
+        return "The history holds tool calls that the cheap provider cannot accept, so I kept the current model.";
+      default:
+        return `Rule ${rule} applied.`;
+    }
+  }
+
   pi.registerCommand("route", {
-    description: "Show routing status",
+    description: "Show routing status in plain language",
     handler: async (_args: string, ctx: any) => {
       const last = state.lastDecision;
-      const text = [
-        `engine=${engine.name}`,
-        `disabled=${state.disabled}`,
-        `current=${state.currentProvider ?? "?"}/${state.currentId ?? "?"}`,
-        `effort=${last?.effort ?? "?"}`,
-        `why=${last ? last.model : "n/a"}`,
-        `restrictions: floors=${policy.floors.paths.join(",")}; ceiling=$${policy.ceiling_usd}; transitions=asymmetric`,
-        `switch considered: ${last ? "yes" : "none yet"}`,
-      ].join("\n");
-      say(ctx, text);
+      const rules = last?.appliedRules ?? [];
+      const lines: string[] = [];
+      if (state.disabled) {
+        lines.push(
+          `Routing is off. Every call uses ${state.pinnedModel ?? policy.models.strong}, because a baseline configuration pins one model.`,
+        );
+      } else if (!last) {
+        lines.push(
+          `Routing is on. No call has been routed yet. The first call will start on ${policy.models.strong}.`,
+        );
+      } else {
+        lines.push(
+          `Routing is on. The last call used ${last.model} at ${last.effort} effort.`,
+        );
+        lines.push(
+          `The rule engine suggested ${last.proposed ?? last.model} because: ${last.engineReason ?? "no reason recorded"}.`,
+        );
+        if (rules.length === 0) {
+          lines.push("No policy rule changed the suggestion, so it was used as proposed.");
+        } else {
+          lines.push("Policy then changed the result:");
+          for (const rule of rules) lines.push(`- ${ruleSentence(rule)}`);
+        }
+        lines.push(
+          last.changed
+            ? "The model changed on that call. The next call keeps it unless a rule says otherwise."
+            : "The model did not change on that call.",
+        );
+      }
+      lines.push("What the policy allows:");
+      lines.push(`- strong model: ${policy.models.strong}`);
+      lines.push(`- cheap model: ${policy.models.cheap}`);
+      lines.push(`- cost ceiling: $${policy.ceiling_usd}`);
+      lines.push(`- floor paths: ${policy.floors.paths.join(", ") || "none"}`);
+      lines.push("- provider changes: to the strong model any time; to the cheap model only at a user turn");
+      lines.push(
+        `- latency target: p50 ${policy.latency_gate.p50_ms} ms / p95 ${policy.latency_gate.p95_ms} ms (documented, not enforced on routing)`,
+      );
+      lines.push(`- cost so far: $${state.costSoFar.toFixed(6)}; switches: ${state.switchCount}`);
+      say(ctx, lines.join("\n"));
     },
   });
 
@@ -395,6 +492,12 @@ export default function (pi: ExtensionAPI) {
       const cacheHitRate = state.totalInput + state.totalCacheRead > 0
         ? state.totalCacheRead / (state.totalInput + state.totalCacheRead + state.totalCacheWrite)
         : 0;
+      const pinnedCost = costAtPrices(policy, policy.models.strong, {
+        input: state.totalInput,
+        cacheRead: state.totalCacheRead,
+        cacheWrite: state.totalCacheWrite,
+        output: state.totalOutput,
+      });
       const text = [
         `model mix: ${JSON.stringify(state.modelMix)}`,
         `switches: ${state.switchCount}`,
@@ -404,6 +507,8 @@ export default function (pi: ExtensionAPI) {
         `cache write: ${state.totalCacheWrite}`,
         `output: ${state.totalOutput}`,
         `cache hit rate: ${(cacheHitRate * 100).toFixed(1)}%`,
+        `pinned-A cost (estimate): ${pinnedCost === null ? "n/a" : `$${pinnedCost.toFixed(6)}`}`,
+        `pinned-A model: ${policy.models.strong}`,
       ].join("\n");
       say(ctx, text);
     },

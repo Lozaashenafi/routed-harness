@@ -131,8 +131,19 @@ def main() -> int:
             if p.is_dir() and any(i in p.name for i in ids):
                 heldout_dirs.append(p.name)
     check("No held-out result directories yet", not heldout_dirs, ", ".join(heldout_dirs))
+    # RESULTS.md must be the exact output of the summarizer, so every row is
+    # traceable to a trial directory. This replaces the old check that looked
+    # for the literal text "Not yet run", which the generator no longer writes.
     results = (ROOT / "RESULTS.md").read_text()
-    check("RESULTS.md has no fabricated rows", "Not yet run" in results)
+    sys.path.insert(0, str(ROOT))
+    from harness.benchmark import summarize  # noqa: E402
+
+    generated = summarize.to_markdown(summarize.collect())
+    check(
+        "RESULTS.md is generated from trial artifacts, not edited by hand",
+        results.strip() == generated.strip(),
+        "rerun: python3 harness/benchmark/summarize.py > RESULTS.md",
+    )
 
     # 7. PROPOSED thresholds are still marked.
     proposed = {
